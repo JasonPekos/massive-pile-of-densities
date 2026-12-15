@@ -102,7 +102,7 @@
       "expr": "LogNormal(0.4, 0.6)",
       "id": "freq",
       "kind": "latent",
-      "plate_id": "plate_2",
+      "plate_id": "plate_1",
       "symbol": "freq"
     },
     {
@@ -110,7 +110,7 @@
       "expr": "Uniform(-pi / 2, pi / 2)",
       "id": "theta",
       "kind": "latent",
-      "plate_id": "plate_3",
+      "plate_id": "plate_1",
       "symbol": "theta"
     },
     {
@@ -118,7 +118,7 @@
       "expr": "Uniform(-pi, pi)",
       "id": "phase",
       "kind": "latent",
-      "plate_id": "plate_4",
+      "plate_id": "plate_1",
       "symbol": "phase"
     },
     {
@@ -126,7 +126,7 @@
       "expr": "Normal(0.0, 0.6)",
       "id": "cx",
       "kind": "latent",
-      "plate_id": "plate_5",
+      "plate_id": "plate_1",
       "symbol": "cx"
     },
     {
@@ -134,7 +134,7 @@
       "expr": "Normal(0.0, 0.6)",
       "id": "cy",
       "kind": "latent",
-      "plate_id": "plate_6",
+      "plate_id": "plate_1",
       "symbol": "cy"
     },
     {
@@ -142,7 +142,7 @@
       "expr": "LogNormal(-0.3, 0.4)",
       "id": "scale",
       "kind": "latent",
-      "plate_id": "plate_7",
+      "plate_id": "plate_1",
       "symbol": "scale"
     },
     {
@@ -172,7 +172,7 @@
       "expr": "Normal(img_pred[i], sigma)",
       "id": "obs_pixels",
       "kind": "observed",
-      "plate_id": "plate_8",
+      "plate_id": "plate_2",
       "symbol": "obs_pixels"
     }
   ],
@@ -187,54 +187,6 @@
     },
     {
       "id": "plate_2",
-      "index_var": "iid",
-      "kind": "iid",
-      "label": "iid (K)",
-      "parent_plate": null,
-      "range_expr": "K"
-    },
-    {
-      "id": "plate_3",
-      "index_var": "iid",
-      "kind": "iid",
-      "label": "iid (K)",
-      "parent_plate": null,
-      "range_expr": "K"
-    },
-    {
-      "id": "plate_4",
-      "index_var": "iid",
-      "kind": "iid",
-      "label": "iid (K)",
-      "parent_plate": null,
-      "range_expr": "K"
-    },
-    {
-      "id": "plate_5",
-      "index_var": "iid",
-      "kind": "iid",
-      "label": "iid (K)",
-      "parent_plate": null,
-      "range_expr": "K"
-    },
-    {
-      "id": "plate_6",
-      "index_var": "iid",
-      "kind": "iid",
-      "label": "iid (K)",
-      "parent_plate": null,
-      "range_expr": "K"
-    },
-    {
-      "id": "plate_7",
-      "index_var": "iid",
-      "kind": "iid",
-      "label": "iid (K)",
-      "parent_plate": null,
-      "range_expr": "K"
-    },
-    {
-      "id": "plate_8",
       "index_var": "i",
       "kind": "batch",
       "label": "@batch i in eachindex(pixels)",

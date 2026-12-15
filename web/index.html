@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>massive-pile-of-densities · Wren.jl Posterior Gallery</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/styles/github.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/julia.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/json.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="#/" class="brand" id="brand-link">
+        <span class="brand-dot"></span>
+        <span>massive-pile-of-densities</span>
+      </a>
+      <span class="pill pill-muted" id="wren-badge">Wren.jl</span>
+    </div>
+    <div class="topbar-right">
+      <select id="model-jump" class="model-jump hidden" aria-label="Jump to model"></select>
+      <a id="repo-link" class="top-link" href="https://github.com/JasonPekos/massive-pile-of-densities" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main id="app-root">
+    <!-- Gallery View -->
+    <section id="gallery-view" class="gallery-view">
+      <div class="gallery-hero">
+        <h1>Bayesian Posterior Gallery</h1>
+        <p class="subtitle">
+          Hard, diverse Bayesian targets in <strong>Wren.jl</strong> — verified on the constrained scale (pre-bijector, no Jacobian), paired with IR-extracted plated DAGs and multi-sampler benchmarks.
+        </p>
+        <div class="filter-bar">
+          <input type="search" id="search-input" class="search-input" placeholder="Filter by name, domain, or pathology (e.g. multimodal, bridge, astronomy)..." />
+          <div id="filter-chips" class="filter-chips"></div>
+        </div>
+      </div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <!-- 2x2 Model Inspector View -->
+    <section id="detail-view" class="detail-view hidden">
+      <div class="detail-header">
+        <div class="detail-title-row">
+          <a href="#/" class="back-btn">← Gallery</a>
+          <h1 id="detail-title"></h1>
+          <div id="detail-badges" class="badge-row"></div>
+        </div>
+        <p id="detail-desc" class="detail-desc"></p>
+      </div>
+
+      <div class="quad-grid">
+        <!-- TOP-LEFT: Visual Diagnostics / Draws / Geometry -->
+        <article class="quad-card" id="quad-viz">
+          <div class="quad-head">
+            <div class="quad-tabs" id="viz-tabs">
+              <button class="tab-btn active" data-tab="domain">Data &amp; Draws</button>
+              <button class="tab-btn" data-tab="slice">Geometry Slice</button>
+              <button class="tab-btn" data-tab="traces">LP Traces</button>
+            </div>
+            <div class="quad-controls" id="viz-controls"></div>
+          </div>
+          <div class="quad-body viz-body" id="viz-stage"></div>
+          <div class="quad-foot" id="viz-caption"></div>
+        </article>
+
+        <!-- TOP-RIGHT: Code -->
+        <article class="quad-card" id="quad-code">
+          <div class="quad-head">
+            <div class="quad-tabs" id="code-tabs">
+              <button class="tab-btn active" data-tab="wren">@wren Model</button>
+              <button class="tab-btn" data-tab="full">Full model.jl</button>
+              <button class="tab-btn" data-tab="meta">meta.json</button>
+            </div>
+            <div class="quad-controls">
+              <button class="mini-btn" id="copy-code-btn">Copy</button>
+              <a class="mini-btn" id="gh-code-link" target="_blank" rel="noopener">Source ↗</a>
+            </div>
+          </div>
+          <div class="quad-body code-body">
+            <pre><code id="code-block" class="language-julia"></code></pre>
+          </div>
+          <div class="quad-foot" id="code-foot"></div>
+        </article>
+
+        <!-- BOTTOM-LEFT: Sampler Comparison Dot-Strip + Similar Problems -->
+        <article class="quad-card" id="quad-bench">
+          <div class="quad-head">
+            <div class="quad-title">Sampler Comparison &amp; Similar Problems</div>
+            <div class="quad-controls">
+              <label class="toggle-label">
+                <input type="checkbox" id="log-scale-toggle" checked />
+                <span>log scale</span>
+              </label>
+            </div>
+          </div>
+          <div class="quad-body bench-body">
+            <div id="sampler-legend" class="sampler-legend"></div>
+            <div id="dotplot-stage" class="dotplot-stage"></div>
+            <p id="bench-note" class="bench-note"></p>
+
+            <div class="sub-section">
+              <h3>Similar Problems</h3>
+              <div id="similar-list" class="similar-list"></div>
+            </div>
+
+            <div class="sub-section">
+              <h3>Scaling Knobs &amp; Sources</h3>
+              <div id="sources-list" class="sources-list"></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- BOTTOM-RIGHT: Companion Plated DAG -->
+        <article class="quad-card" id="quad-dag">
+          <div class="quad-head">
+            <div class="quad-tabs" id="dag-tabs">
+              <button class="tab-btn active" data-tab="mermaid">Plated DAG</button>
+              <button class="tab-btn" data-tab="parents">Stochastic Parents (IR)</button>
+            </div>
+            <div class="quad-controls" id="dag-zoom-controls">
+              <button class="mini-btn" id="dag-zoom-out" title="Zoom out">−</button>
+              <button class="mini-btn" id="dag-zoom-reset" title="Reset zoom">100%</button>
+              <button class="mini-btn" id="dag-zoom-in" title="Zoom in">+</button>
+            </div>
+          </div>
+          <div class="quad-body dag-body" id="dag-stage"></div>
+          <div class="quad-foot" id="dag-foot"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip hidden"></div>
+
+  <!-- Embedded bundle for file:// local viewing; app.js falls back to fetch('data.json') -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -19,15 +19,21 @@ massive-pile-of-densities/
 │   └── verify.jl              # Anti-slop verification harness
 ├── scripts/
 │   ├── build_dags.jl          # Regenerate companion dag.json + dag.mmd for all models
+│   ├── build_site.jl          # Build static Gallery + 2x2 Model Inspector into site/
 │   └── verify_all.jl          # Run full verification suite (also executed in GitHub Actions CI)
-├── .github/workflows/ci.yml   # CI: schema + constrained parity + AD finite-diff + DAG drift checks
+├── web/                       # Static frontend assets (Gallery + 2x2 Inspector UI)
+├── .github/workflows/
+│   ├── ci.yml                 # CI: schema + constrained parity + AD finite-diff + DAG drift checks
+│   └── pages.yml              # GitHub Pages deployment for the gallery
 └── models/
     └── <model_id>/
         ├── model.jl           # `@wren` model + `build_model(data)` + `reference_logjoint(params, data)`
         ├── data.json          # Self-contained structured data (+ optional synthetic ground truth)
         ├── meta.json          # Taxonomy, pathologies, scaling knobs, citations, verification config
         ├── dag.json           # Auto-generated plated DAG & stochastic parent map
-        └── dag.mmd            # Auto-generated Mermaid diagram
+        ├── dag.mmd            # Auto-generated Mermaid diagram
+        ├── viz.jl             # (Optional) per-model visualization payload for the gallery
+        └── benchmarks.json    # (Optional) cached sampler benchmark summary (ESS, samples/s, ESS/s)
 ```
 
 ## Starter Prototype Models
@@ -46,6 +52,10 @@ julia --project=. scripts/build_dags.jl
 
 # Run the full anti-slop verification suite
 julia --project=. scripts/verify_all.jl
+
+# Build the Gallery + 2x2 Model Inspector site (open site/index.html locally)
+julia --project=. scripts/build_site.jl        # reuses cached benchmarks.json
+julia --project=. scripts/build_site.jl --bench # re-runs 4-sampler smoke benchmarks
 ```
 
 ## Verification Contract (Anti-Slop CI)

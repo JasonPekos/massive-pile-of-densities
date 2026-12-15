@@ -195,10 +195,20 @@ function _walk_stmt!(b::_DAGBuilder, stmt, plate_id::Union{Nothing,String})
         _add_or_update_node!(b, obs_sym, "observed", _expr_str(stmt.rhs), plate_id, parents, is_indexed)
 
     elseif stmt isa WX.IID
-        b.plate_counter += 1
-        pid = "plate_$(b.plate_counter)"
         sz = _expr_str(stmt.size)
-        push!(b.plates, DAGPlate(pid, "iid ($sz)", "iid", sz, "iid", plate_id))
+        # Coalesce sibling `iid` plates that share the same parent plate and size expression
+        existing = findfirst(
+            p -> p.kind == "iid" && p.range_expr == sz && p.parent_plate == plate_id,
+            b.plates,
+        )
+        pid = if existing !== nothing
+            b.plates[existing].id
+        else
+            b.plate_counter += 1
+            new_pid = "plate_$(b.plate_counter)"
+            push!(b.plates, DAGPlate(new_pid, "iid ($sz)", "iid", sz, "iid", plate_id))
+            new_pid
+        end
         _walk_stmt!(b, stmt.tilde, pid)
 
     elseif stmt isa WX.Batch

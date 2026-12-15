@@ -17,9 +17,11 @@ export ModelEntry,
     dag_to_mermaid,
     dag_to_dict,
     verify_model,
-    verify_all
+    verify_all,
+    run_smoke_benchmarks
 
 include("dag.jl")
 include("verify.jl")
+include("bench.jl")
 
 end # module

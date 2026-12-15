@@ -13,26 +13,14 @@ flowchart TD
     img_pred["img_pred: _render_gabor_patch(gx, gy, mu0, amp, freq, theta, ..."]
     subgraph plate_1["iid (K)"]
         amp(("amp: HalfNormal(0.0, 1.5)"))
-    end
-    subgraph plate_2["iid (K)"]
         freq(("freq: LogNormal(0.4, 0.6)"))
-    end
-    subgraph plate_3["iid (K)"]
         theta(("theta: Uniform(-pi / 2, pi / 2)"))
-    end
-    subgraph plate_4["iid (K)"]
         phase(("phase: Uniform(-pi, pi)"))
-    end
-    subgraph plate_5["iid (K)"]
         cx(("cx: Normal(0.0, 0.6)"))
-    end
-    subgraph plate_6["iid (K)"]
         cy(("cy: Normal(0.0, 0.6)"))
-    end
-    subgraph plate_7["iid (K)"]
         scale(("scale: LogNormal(-0.3, 0.4)"))
     end
-    subgraph plate_8["@batch i in eachindex(pixels)"]
+    subgraph plate_2["@batch i in eachindex(pixels)"]
         obs_pixels(["obs_pixels: Normal(img_pred[i], sigma)"])
     end
 

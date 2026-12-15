@@ -6,3 +6,6 @@
 ._*
 *.swp
 *~
+
+# Generated static site output (deployed via GitHub Actions Pages)
+site/
