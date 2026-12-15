@@ -16,11 +16,13 @@ export ModelEntry,
     extract_dag,
     dag_to_mermaid,
     dag_to_dict,
+    verify_dag_layout,
     verify_model,
     verify_all,
     run_smoke_benchmarks
 
 include("dag.jl")
+include("dag_layout.jl")
 include("verify.jl")
 include("bench.jl")
 

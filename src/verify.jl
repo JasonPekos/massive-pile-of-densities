@@ -280,6 +280,14 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
                 end
             end
         end
+        # Optional Bishop-style presentation layout equivalence proof
+        layout_path = joinpath(entry.dir, "dag_layout.json")
+        if isfile(layout_path)
+            layout = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
+            layout_ok, layout_msgs = verify_dag_layout(dag, layout)
+            append!(msgs, layout_msgs)
+            push!(checks, "dag_layout_ir_equivalence" => layout_ok)
+        end
     catch err
         push!(msgs, "DAG extraction failed: $(sprint(showerror, err))")
         dag_ok = false

@@ -101,6 +101,15 @@ function main()
         dag = extract_dag(entry.model)
         dag_mmd = isfile(joinpath(d, "dag.mmd")) ? read(joinpath(d, "dag.mmd"), String) : dag_to_mermaid(dag)
         dag_dict = isfile(joinpath(d, "dag.json")) ? JSON.parsefile(joinpath(d, "dag.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
+        layout_path = joinpath(d, "dag_layout.json")
+        dag_layout = if isfile(layout_path)
+            lay = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
+            ok, lmsgs = verify_dag_layout(dag, lay)
+            ok || error("dag_layout.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
+            lay
+        else
+            nothing
+        end
 
         full_code = read(joinpath(d, "model.jl"), String)
         wren_code = _extract_wren_snippet(full_code)
@@ -117,6 +126,7 @@ function main()
                 "code_full" => full_code,
                 "dag_mmd" => dag_mmd,
                 "dag" => dag_dict,
+                "dag_layout" => dag_layout,
                 "benchmarks" => bench_data,
                 "viz" => viz_data,
             ),

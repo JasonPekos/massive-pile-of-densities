@@ -1,0 +1,50 @@
+{
+  "style": "bishop",
+  "width": 560,
+  "height": 265,
+  "plates": [],
+  "nodes": [
+    { "id": "x_start", "ir_id": "x_start", "label": "x", "sub": "0", "kind": "constant", "x": 48, "y": 86, "plate": null },
+    { "id": "y_start", "ir_id": "y_start", "label": "y", "sub": "0", "kind": "constant", "x": 48, "y": 182, "plate": null },
+
+    { "id": "x1", "ir_id": "x1", "label": "x", "sub": "1", "kind": "latent", "x": 134, "y": 86, "plate": null },
+    { "id": "y1", "ir_id": "y1", "label": "y", "sub": "1", "kind": "latent", "x": 134, "y": 182, "plate": null },
+
+    { "id": "x_2", "ir_id": "x", "label": "x", "sub": "2", "kind": "latent", "x": 234, "y": 86, "plate": null },
+    { "id": "y_2", "ir_id": "y", "label": "y", "sub": "2", "kind": "latent", "x": 234, "y": 182, "plate": null },
+
+    { "id": "x_M", "ir_id": "x", "label": "x", "sub": "M", "kind": "latent", "x": 392, "y": 86, "plate": null },
+    { "id": "y_M", "ir_id": "y", "label": "y", "sub": "M", "kind": "latent", "x": 392, "y": 182, "plate": null },
+
+    { "id": "obs_x_end", "ir_id": "obs_x_end", "label": "x", "sub": "T", "kind": "observed", "x": 496, "y": 86, "plate": null },
+    { "id": "obs_y_end", "ir_id": "obs_y_end", "label": "y", "sub": "T", "kind": "observed", "x": 496, "y": 182, "plate": null }
+  ],
+  "edges": [
+    { "from": "x_start", "to": "x1" },
+    { "from": "y_start", "to": "x1" },
+    { "from": "x_start", "to": "y1" },
+    { "from": "y_start", "to": "y1" },
+
+    { "from": "x1", "to": "x_2" },
+    { "from": "y1", "to": "y_2" },
+
+    { "from": "x_2", "to": "x_M", "dashed": true },
+    { "from": "y_2", "to": "x_M", "dashed": true },
+    { "from": "x_2", "to": "y_M", "dashed": true },
+    { "from": "y_2", "to": "y_M", "dashed": true },
+
+    { "from": "x_M", "to": "obs_x_end" },
+    { "from": "y_M", "to": "obs_x_end" },
+    { "from": "x_M", "to": "obs_y_end" },
+    { "from": "y_M", "to": "obs_y_end" }
+  ],
+  "ellipses": [
+    { "x": 313, "y": 86, "label": "⋯" },
+    { "x": 313, "y": 182, "label": "⋯" }
+  ],
+  "annotations": [
+    { "x": 48, "y": 36, "text": "fixed start" },
+    { "x": 313, "y": 236, "text": "unrolled Markov bridge (k = 2 … M)" },
+    { "x": 496, "y": 36, "text": "pinned end" }
+  ]
+}

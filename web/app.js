@@ -66,7 +66,7 @@ const state = {
   vizTab: "domain",
   showPrior: true,
   codeTab: "wren",
-  dagTab: "mermaid",
+  dagTab: "bishop",
   dagZoom: 1.0,
   logScale: true,
 };
@@ -590,8 +590,125 @@ function renderBenchQuadrant(m) {
   srcEl.innerHTML = knobLines + citations;
 }
 
+// --- Bishop / Daft-style Verified SVG DAG Renderer ---
+function renderBishopDAG(layout, dagIR) {
+  const W = layout.width || 560;
+  const H = layout.height || 320;
+  const R_CIRCLE = 19;
+  const R_CONST = 4.2;
+
+  const irNodeMap = {};
+  for (const n of dagIR?.nodes || []) irNodeMap[n.id] = n;
+  const nodeMap = {};
+  for (const n of layout.nodes || []) nodeMap[n.id] = n;
+
+  const radiusOf = (n) => (n.kind === "constant" ? R_CONST : R_CIRCLE);
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;font-family:Georgia,'Times New Roman',serif;">`;
+  svg += `<defs>
+    <marker id="bishop-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1e293b"/>
+    </marker>
+    <marker id="bishop-arrow-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748b"/>
+    </marker>
+  </defs>`;
+
+  // 1. Plates (rounded rectangles with bottom-right Bishop cardinality label)
+  for (const p of layout.plates || []) {
+    svg += `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" ry="10" fill="#f8fafc" fill-opacity="0.7" stroke="#475569" stroke-width="1.3"/>`;
+    svg += `<text x="${p.x + p.w - 10}" y="${p.y + p.h - 9}" text-anchor="end" font-size="12" font-style="italic" fill="#334155">${esc(p.label)}</text>`;
+  }
+
+  // 2. Subtle annotations
+  for (const a of layout.annotations || []) {
+    svg += `<text x="${a.x}" y="${a.y}" text-anchor="middle" font-size="11" font-family="var(--sans)" fill="#64748b">${esc(a.text)}</text>`;
+  }
+
+  // 3. Edges (clipped accurately to circle/dot radii)
+  for (const e of layout.edges || []) {
+    const u = nodeMap[e.from];
+    const v = nodeMap[e.to];
+    if (!u || !v) continue;
+    const dx = v.x - u.x;
+    const dy = v.y - u.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const r1 = radiusOf(u) + (u.kind === "constant" ? 2.5 : 1.5);
+    const r2 = radiusOf(v) + 4.5;
+    const x1 = u.x + ux * r1;
+    const y1 = u.y + uy * r1;
+    const x2 = v.x - ux * r2;
+    const y2 = v.y - uy * r2;
+    const isDashed = Boolean(e.dashed);
+    const stroke = isDashed ? "#64748b" : "#1e293b";
+    const marker = isDashed ? "url(#bishop-arrow-muted)" : "url(#bishop-arrow)";
+    const dashAttr = isDashed ? `stroke-dasharray="4.5 3.5"` : "";
+    svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="1.35" ${dashAttr} marker-end="${marker}"/>`;
+  }
+
+  // 4. Ellipses for unrolled Markov chains (drawn with white halo over dashed edges)
+  for (const el of layout.ellipses || []) {
+    svg += `<circle cx="${el.x}" cy="${el.y}" r="13" fill="#fcfcfd"/>`;
+    svg += `<text x="${el.x}" y="${el.y + 5}" text-anchor="middle" font-size="18" fill="#475569">${esc(el.label || "⋯")}</text>`;
+  }
+
+  // 5. Nodes (Bishop conventions + hover tooltip wired to Wren IR)
+  for (const n of layout.nodes || []) {
+    const ir = irNodeMap[n.ir_id];
+    const sp = dagIR?.stochastic_parents?.[n.ir_id];
+    const tip = [
+      `<strong>${esc(n.id)}</strong> <span style="opacity:.75">(${esc(n.kind)})</span>`,
+      `IR symbol: <code>${esc(n.ir_id)}</code>`,
+      ir?.expr ? `IR expr: <code>${esc(ir.expr)}</code>` : "",
+      sp ? `Latent parents: ${sp.length ? esc(sp.join(", ")) : "(root)"}` : "",
+    ]
+      .filter(Boolean)
+      .join("<br/>");
+
+    const labelMarkup = n.sub
+      ? `${esc(n.label)}<tspan dy="4" font-size="10">${esc(n.sub)}</tspan>`
+      : esc(n.label);
+    const baseFontSize = (n.label || "").length > 3 ? 11 : 14.5;
+
+    svg += `<g class="bishop-node" data-tip="${esc(tip)}" style="cursor:pointer">`;
+    if (n.kind === "constant") {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="${R_CONST}" fill="#1e293b"/>`;
+      svg += `<text x="${n.x}" y="${n.y - 10}" text-anchor="middle" font-size="13" font-style="italic" fill="#1e293b">${labelMarkup}</text>`;
+    } else if (n.kind === "observed") {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="${R_CIRCLE}" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.65"/>`;
+      svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-size="${baseFontSize}" font-style="italic" fill="#0f172a">${labelMarkup}</text>`;
+    } else if (n.kind === "deterministic") {
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="${R_CIRCLE}" fill="#ffffff" stroke="#1e293b" stroke-width="1.5"/>`;
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="${R_CIRCLE - 3.6}" fill="none" stroke="#1e293b" stroke-width="1.1"/>`;
+      svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-size="${baseFontSize}" font-style="italic" fill="#0f172a">${labelMarkup}</text>`;
+    } else {
+      // latent (hollow white circle)
+      svg += `<circle cx="${n.x}" cy="${n.y}" r="${R_CIRCLE}" fill="#ffffff" stroke="#1e293b" stroke-width="1.65"/>`;
+      svg += `<text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-size="${baseFontSize}" font-style="italic" fill="#0f172a">${labelMarkup}</text>`;
+    }
+    svg += `</g>`;
+  }
+
+  // Mini Bishop key in bottom-left
+  svg += `<g transform="translate(14, ${H - 12})" font-family="var(--mono)" font-size="9" fill="#64748b">
+    <circle cx="5" cy="-3" r="4.5" fill="#fff" stroke="#1e293b" stroke-width="1.2"/><text x="13" y="0">latent</text>
+    <circle cx="58" cy="-3" r="4.5" fill="#cbd5e1" stroke="#1e293b" stroke-width="1.2"/><text x="66" y="0">observed</text>
+    <circle cx="122" cy="-3" r="4.5" fill="#fff" stroke="#1e293b" stroke-width="1.1"/><circle cx="122" cy="-3" r="2.6" fill="none" stroke="#1e293b" stroke-width="0.9"/><text x="130" y="0">det.</text>
+    <circle cx="163" cy="-3" r="2.6" fill="#1e293b"/><text x="170" y="0">fixed</text>
+  </g>`;
+
+  svg += `</svg>`;
+  return svg;
+}
+
 let mermaidRenderCounter = 0;
 async function renderDagQuadrant(m) {
+  // Default to Raw IR if a model doesn't have a dag_layout.json yet
+  if (state.dagTab === "bishop" && !m.dag_layout) {
+    state.dagTab = "mermaid";
+  }
   document.querySelectorAll("#dag-tabs .tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === state.dagTab);
   });
@@ -599,12 +716,21 @@ async function renderDagQuadrant(m) {
   const foot = document.getElementById("dag-foot");
   const zoomCtrls = document.getElementById("dag-zoom-controls");
 
-  if (state.dagTab === "mermaid") {
+  if (state.dagTab === "bishop" && m.dag_layout) {
+    zoomCtrls.classList.remove("hidden");
+    stage.innerHTML = `<div class="dag-canvas" id="dag-canvas" style="transform:scale(${state.dagZoom})">${renderBishopDAG(m.dag_layout, m.dag)}</div>`;
+    stage.querySelectorAll(".bishop-node").forEach((el) => {
+      el.addEventListener("mouseenter", (e) => showTooltip(e, el.dataset.tip));
+      el.addEventListener("mousemove", (e) => showTooltip(e, el.dataset.tip));
+      el.addEventListener("mouseleave", hideTooltip);
+    });
+    foot.innerHTML = `<span class="pill pill-tier" style="margin-right:6px">✓ IR-verified</span> Bishop layout proven equivalent to Wren IR (Pa_layout = Pa_IR). Hover any node for IR details.`;
+  } else if (state.dagTab === "mermaid") {
     zoomCtrls.classList.remove("hidden");
     const nNodes = m.dag?.nodes?.length ?? 0;
     const nEdges = m.dag?.edges?.length ?? 0;
     const nPlates = m.dag?.plates?.length ?? 0;
-    foot.textContent = `Extracted from Wren IR (model.stmts): ${nNodes} nodes, ${nEdges} edges, ${nPlates} plate(s).`;
+    foot.textContent = `Raw Wren IR (model.stmts): ${nNodes} nodes, ${nEdges} edges, ${nPlates} plate(s).`;
 
     if (window.mermaid) {
       mermaidRenderCounter += 1;
