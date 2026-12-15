@@ -1,0 +1,24 @@
+name: Verify Models & DAGs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+
+      - uses: julia-actions/cache@v2
+
+      - name: Instantiate Julia environment
+        run: julia --project=. -e 'import Pkg; Pkg.instantiate()'
+
+      - name: Run anti-slop model & DAG verification suite
+        run: julia --project=. scripts/verify_all.jl

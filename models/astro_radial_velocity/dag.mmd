@@ -1,0 +1,45 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for astro_radial_velocity
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    t["t: arg"]
+    rv_err["rv_err: arg"]
+    gamma(("gamma: Normal(0.0, 20.0)"))
+    K(("K: HalfNormal(0.0, 50.0)"))
+    log_P(("log_P: Normal(log(10.0), 1.0)"))
+    e(("e: Beta(1.0, 3.0)"))
+    omega(("omega: Uniform(-pi, pi)"))
+    M0(("M0: Uniform(-pi, pi)"))
+    sigma_jit(("sigma_jit: HalfCauchy(0.0, 5.0)"))
+    P["P: exp(log_P)"]
+    N["N: length(t)"]
+    v_pred["v_pred: [_kepler_rv(t[i], gamma, K, P, e, omega, M0) for i = ..."]
+    total_sd["total_sd: [sqrt(rv_err[i] ^ 2 + sigma_jit ^ 2) for i = 1:N]"]
+    subgraph plate_1["@batch i in 1:N"]
+        obs_rv(["obs_rv: Normal(v_pred[i], total_sd[i])"])
+    end
+
+    log_P --> P
+    t --> N
+    K --> v_pred
+    M0 --> v_pred
+    N --> v_pred
+    P --> v_pred
+    e --> v_pred
+    gamma --> v_pred
+    omega --> v_pred
+    t --> v_pred
+    N --> total_sd
+    rv_err --> total_sd
+    sigma_jit --> total_sd
+    total_sd --> obs_rv
+    v_pred --> obs_rv
+
+    class gamma,K,log_P,e,omega,M0,sigma_jit latent
+    class obs_rv observed
+    class P,N,v_pred,total_sd deterministic
+    class t,rv_err data

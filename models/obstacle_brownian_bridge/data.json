@@ -1,0 +1,13 @@
+{
+  "M": 16,
+  "T": 2.0,
+  "lambda_x": 1.5,
+  "lambda_y": 1.2,
+  "obs_amp": 3.5,
+  "obs_width": 0.45,
+  "sigma": 0.55,
+  "x_end": 1.0,
+  "x_start": -1.0,
+  "y_end": 0.0,
+  "y_start": 0.0
+}

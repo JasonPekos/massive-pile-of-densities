@@ -1,0 +1,25 @@
+module DensityPile
+
+using JSON
+using Random
+using LinearAlgebra
+using ForwardDiff
+using Wren
+using Wren: WrenCore
+using Wren.WrenCore: Model, VecModel, OriginalSpace, UnconstrainedSpace, FromPrior, FromValues,
+    logjoint, logprior, loglikelihood, logjoint_transformed, simulate, parameters,
+    lp, lp_and_grad
+
+export ModelEntry,
+    discover_models,
+    load_model_entry,
+    extract_dag,
+    dag_to_mermaid,
+    dag_to_dict,
+    verify_model,
+    verify_all
+
+include("dag.jl")
+include("verify.jl")
+
+end # module

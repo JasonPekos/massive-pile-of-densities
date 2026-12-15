@@ -1,0 +1,55 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for texture_gabor_field
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    gx["gx: arg"]
+    gy["gy: arg"]
+    mu0(("mu0: Normal(0.0, 1.0)"))
+    sigma(("sigma: HalfNormal(0.0, 0.5)"))
+    img_pred["img_pred: _render_gabor_patch(gx, gy, mu0, amp, freq, theta, ..."]
+    subgraph plate_1["iid (K)"]
+        amp(("amp: HalfNormal(0.0, 1.5)"))
+    end
+    subgraph plate_2["iid (K)"]
+        freq(("freq: LogNormal(0.4, 0.6)"))
+    end
+    subgraph plate_3["iid (K)"]
+        theta(("theta: Uniform(-pi / 2, pi / 2)"))
+    end
+    subgraph plate_4["iid (K)"]
+        phase(("phase: Uniform(-pi, pi)"))
+    end
+    subgraph plate_5["iid (K)"]
+        cx(("cx: Normal(0.0, 0.6)"))
+    end
+    subgraph plate_6["iid (K)"]
+        cy(("cy: Normal(0.0, 0.6)"))
+    end
+    subgraph plate_7["iid (K)"]
+        scale(("scale: LogNormal(-0.3, 0.4)"))
+    end
+    subgraph plate_8["@batch i in eachindex(pixels)"]
+        obs_pixels(["obs_pixels: Normal(img_pred[i], sigma)"])
+    end
+
+    amp --> img_pred
+    cx --> img_pred
+    cy --> img_pred
+    freq --> img_pred
+    gx --> img_pred
+    gy --> img_pred
+    mu0 --> img_pred
+    phase --> img_pred
+    scale --> img_pred
+    theta --> img_pred
+    img_pred --> obs_pixels
+    sigma --> obs_pixels
+
+    class mu0,sigma,amp,freq,theta,phase,cx,cy,scale latent
+    class obs_pixels observed
+    class img_pred deterministic
+    class gx,gy data

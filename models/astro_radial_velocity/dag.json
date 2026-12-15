@@ -1,0 +1,232 @@
+{
+  "args": [
+    "t",
+    "rv",
+    "rv_err"
+  ],
+  "edges": [
+    {
+      "from": "log_P",
+      "to": "P"
+    },
+    {
+      "from": "t",
+      "to": "N"
+    },
+    {
+      "from": "K",
+      "to": "v_pred"
+    },
+    {
+      "from": "M0",
+      "to": "v_pred"
+    },
+    {
+      "from": "N",
+      "to": "v_pred"
+    },
+    {
+      "from": "P",
+      "to": "v_pred"
+    },
+    {
+      "from": "e",
+      "to": "v_pred"
+    },
+    {
+      "from": "gamma",
+      "to": "v_pred"
+    },
+    {
+      "from": "omega",
+      "to": "v_pred"
+    },
+    {
+      "from": "t",
+      "to": "v_pred"
+    },
+    {
+      "from": "N",
+      "to": "total_sd"
+    },
+    {
+      "from": "rv_err",
+      "to": "total_sd"
+    },
+    {
+      "from": "sigma_jit",
+      "to": "total_sd"
+    },
+    {
+      "from": "total_sd",
+      "to": "obs_rv"
+    },
+    {
+      "from": "v_pred",
+      "to": "obs_rv"
+    }
+  ],
+  "model": "astro_radial_velocity",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "t",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "t"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "rv_err",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "rv_err"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(0.0, 20.0)",
+      "id": "gamma",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "gamma"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 50.0)",
+      "id": "K",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "K"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(log(10.0), 1.0)",
+      "id": "log_P",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "log_P"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Beta(1.0, 3.0)",
+      "id": "e",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "e"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Uniform(-pi, pi)",
+      "id": "omega",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "omega"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Uniform(-pi, pi)",
+      "id": "M0",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "M0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfCauchy(0.0, 5.0)",
+      "id": "sigma_jit",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "sigma_jit"
+    },
+    {
+      "direct_parents": [
+        "log_P"
+      ],
+      "expr": "exp(log_P)",
+      "id": "P",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "P"
+    },
+    {
+      "direct_parents": [
+        "t"
+      ],
+      "expr": "length(t)",
+      "id": "N",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "N"
+    },
+    {
+      "direct_parents": [
+        "K",
+        "M0",
+        "N",
+        "P",
+        "e",
+        "gamma",
+        "omega",
+        "t"
+      ],
+      "expr": "[_kepler_rv(t[i], gamma, K, P, e, omega, M0) for i = 1:N]",
+      "id": "v_pred",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "v_pred"
+    },
+    {
+      "direct_parents": [
+        "N",
+        "rv_err",
+        "sigma_jit"
+      ],
+      "expr": "[sqrt(rv_err[i] ^ 2 + sigma_jit ^ 2) for i = 1:N]",
+      "id": "total_sd",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "total_sd"
+    },
+    {
+      "direct_parents": [
+        "total_sd",
+        "v_pred"
+      ],
+      "expr": "Normal(v_pred[i], total_sd[i])",
+      "id": "obs_rv",
+      "kind": "observed",
+      "plate_id": "plate_1",
+      "symbol": "obs_rv"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "i",
+      "kind": "batch",
+      "label": "@batch i in 1:N",
+      "parent_plate": null,
+      "range_expr": "1:N"
+    }
+  ],
+  "stochastic_parents": {
+    "K": [],
+    "M0": [],
+    "e": [],
+    "gamma": [],
+    "log_P": [],
+    "obs_rv": [
+      "K",
+      "M0",
+      "e",
+      "gamma",
+      "log_P",
+      "omega",
+      "sigma_jit"
+    ],
+    "omega": [],
+    "sigma_jit": []
+  }
+}

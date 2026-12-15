@@ -1,0 +1,35 @@
+{
+  "id": "astro_radial_velocity",
+  "name": "Keplerian Exoplanet Radial Velocity (1-Planet)",
+  "domain": "astronomy",
+  "tier": 1,
+  "support": "continuous",
+  "differentiable": true,
+  "pathologies": [
+    "multimodal",
+    "period_aliasing",
+    "periodic_wrapping",
+    "eccentricity_funnel",
+    "nonlinear_physics"
+  ],
+  "description": "Single-planet eccentric Keplerian radial velocity model with unknown stellar jitter observed at irregularly spaced epochs. Combines Newton-Raphson Kepler solving with severe periodogram multimodality that traps un-tempered HMC/NUTS.",
+  "scaling_knobs": {
+    "N": "Number of radial velocity epochs (default 28)"
+  },
+  "sources": [
+    {
+      "citation": "Gregory, P. C. (2005). A Bayesian analysis of extrasolar planet data for HD 73526. The Astrophysical Journal, 631(2), 1198.",
+      "url": "https://doi.org/10.1086/432594"
+    },
+    {
+      "citation": "Ford, E. B. (2005). Quantifying the uncertainty in the orbits of extrasolar planets. The Astronomical Journal, 129(3), 1706.",
+      "url": "https://doi.org/10.1086/427962"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 6,
+    "logdensity_tol": 1e-8,
+    "reference": "Distributions.jl independent constrained logjoint"
+  }
+}

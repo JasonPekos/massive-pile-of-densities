@@ -1,0 +1,109 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for obstacle_brownian_bridge
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    x_start["x_start: arg"]
+    y_start["y_start: arg"]
+    T["T: arg"]
+    M["M: arg"]
+    sigma["sigma: arg"]
+    lambda_x["lambda_x: arg"]
+    lambda_y["lambda_y: arg"]
+    obs_amp["obs_amp: arg"]
+    obs_width["obs_width: arg"]
+    dt["dt: T / (M + 1)"]
+    step_sd["step_sd: sigma * sqrt(dt)"]
+    bx0["bx0: _obstacle_drift(x_start, y_start, lambda_x, lambda_y, ob..."]
+    by0["by0: _obstacle_drift(x_start, y_start, lambda_x, lambda_y, ob..."]
+    x1(("x1: Normal(x_start + dt * bx0, step_sd)"))
+    y1(("y1: Normal(y_start + dt * by0, step_sd)"))
+    bxM["bxM: _obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp,..."]
+    byM["byM: _obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp,..."]
+    obs_x_end(["obs_x_end: Normal(x[M] + dt * bxM, step_sd)"])
+    obs_y_end(["obs_y_end: Normal(y[M] + dt * byM, step_sd)"])
+    subgraph plate_1["for k in 2:M"]
+        x(("x: Normal(x[k - 1] + dt * bx, step_sd)"))
+        y(("y: Normal(y[k - 1] + dt * by, step_sd)"))
+        bx["bx: _obstacle_drift(x[k - 1], y[k - 1], lambda_x, lambda_y, o..."]
+        by["by: _obstacle_drift(x[k - 1], y[k - 1], lambda_x, lambda_y, o..."]
+    end
+
+    M --> dt
+    T --> dt
+    dt --> step_sd
+    sigma --> step_sd
+    lambda_x --> bx0
+    lambda_y --> bx0
+    obs_amp --> bx0
+    obs_width --> bx0
+    x_start --> bx0
+    y_start --> bx0
+    lambda_x --> by0
+    lambda_y --> by0
+    obs_amp --> by0
+    obs_width --> by0
+    x_start --> by0
+    y_start --> by0
+    bx0 --> x1
+    dt --> x1
+    step_sd --> x1
+    x_start --> x1
+    by0 --> y1
+    dt --> y1
+    step_sd --> y1
+    y_start --> y1
+    x1 --> x
+    bx --> x
+    dt --> x
+    step_sd --> x
+    x --> x
+    y1 --> y
+    by --> y
+    dt --> y
+    step_sd --> y
+    y --> y
+    lambda_x --> bx
+    lambda_y --> bx
+    obs_amp --> bx
+    obs_width --> bx
+    x --> bx
+    y --> bx
+    lambda_x --> by
+    lambda_y --> by
+    obs_amp --> by
+    obs_width --> by
+    x --> by
+    y --> by
+    M --> bxM
+    lambda_x --> bxM
+    lambda_y --> bxM
+    obs_amp --> bxM
+    obs_width --> bxM
+    x --> bxM
+    y --> bxM
+    M --> byM
+    lambda_x --> byM
+    lambda_y --> byM
+    obs_amp --> byM
+    obs_width --> byM
+    x --> byM
+    y --> byM
+    M --> obs_x_end
+    bxM --> obs_x_end
+    dt --> obs_x_end
+    step_sd --> obs_x_end
+    x --> obs_x_end
+    M --> obs_y_end
+    byM --> obs_y_end
+    dt --> obs_y_end
+    step_sd --> obs_y_end
+    y --> obs_y_end
+
+    class x1,y1,x,y latent
+    class obs_x_end,obs_y_end observed
+    class dt,step_sd,bx0,by0,bx,by,bxM,byM deterministic
+    class x_start,y_start,T,M,sigma,lambda_x,lambda_y,obs_amp,obs_width data

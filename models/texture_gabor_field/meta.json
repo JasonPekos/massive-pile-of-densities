@@ -1,0 +1,35 @@
+{
+  "id": "texture_gabor_field",
+  "name": "Closed-Universe 2D Oriented Gabor Texture Synthesis",
+  "domain": "procedural_graphics",
+  "tier": 1,
+  "support": "continuous",
+  "differentiable": true,
+  "pathologies": [
+    "multimodal",
+    "label_switching",
+    "frequency_aliasing",
+    "nonconvex_inverse_rendering"
+  ],
+  "description": "Closed-universe procedural texture inverse problem: infer K localized oriented 2D Gabor wavelets (amplitude, spatial frequency, orientation, phase, center, envelope width) from a noisy image patch.",
+  "scaling_knobs": {
+    "K": "Number of Gabor wavelet components (default 2 -> dim 16; K! permutation modes)",
+    "grid_size": "Observed image patch resolution H x W (default 10 x 10 = 100 pixels)"
+  },
+  "sources": [
+    {
+      "citation": "Lagae, A., Lefebvre, S., Drettakis, G., & Dutré, P. (2009). Procedural noise using sparse Gabor convolution. ACM Transactions on Graphics (TOG), 28(3), 54.",
+      "url": "https://doi.org/10.1145/1531326.1531360"
+    },
+    {
+      "citation": "Ritchie, D., Mildenhall, B., Goodman, N. D., & Hanrahan, P. (2015). Controlling procedural modeling programs with stochastically-ordered sequential Monte Carlo. ACM Transactions on Graphics (TOG), 34(4), 105.",
+      "url": "https://doi.org/10.1145/2766895"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 6,
+    "logdensity_tol": 1e-8,
+    "reference": "Distributions.jl independent constrained logjoint"
+  }
+}

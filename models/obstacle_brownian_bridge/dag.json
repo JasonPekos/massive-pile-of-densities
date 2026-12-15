@@ -1,0 +1,600 @@
+{
+  "args": [
+    "x_start",
+    "y_start",
+    "x_end",
+    "y_end",
+    "T",
+    "M",
+    "sigma",
+    "lambda_x",
+    "lambda_y",
+    "obs_amp",
+    "obs_width"
+  ],
+  "edges": [
+    {
+      "from": "M",
+      "to": "dt"
+    },
+    {
+      "from": "T",
+      "to": "dt"
+    },
+    {
+      "from": "dt",
+      "to": "step_sd"
+    },
+    {
+      "from": "sigma",
+      "to": "step_sd"
+    },
+    {
+      "from": "lambda_x",
+      "to": "bx0"
+    },
+    {
+      "from": "lambda_y",
+      "to": "bx0"
+    },
+    {
+      "from": "obs_amp",
+      "to": "bx0"
+    },
+    {
+      "from": "obs_width",
+      "to": "bx0"
+    },
+    {
+      "from": "x_start",
+      "to": "bx0"
+    },
+    {
+      "from": "y_start",
+      "to": "bx0"
+    },
+    {
+      "from": "lambda_x",
+      "to": "by0"
+    },
+    {
+      "from": "lambda_y",
+      "to": "by0"
+    },
+    {
+      "from": "obs_amp",
+      "to": "by0"
+    },
+    {
+      "from": "obs_width",
+      "to": "by0"
+    },
+    {
+      "from": "x_start",
+      "to": "by0"
+    },
+    {
+      "from": "y_start",
+      "to": "by0"
+    },
+    {
+      "from": "bx0",
+      "to": "x1"
+    },
+    {
+      "from": "dt",
+      "to": "x1"
+    },
+    {
+      "from": "step_sd",
+      "to": "x1"
+    },
+    {
+      "from": "x_start",
+      "to": "x1"
+    },
+    {
+      "from": "by0",
+      "to": "y1"
+    },
+    {
+      "from": "dt",
+      "to": "y1"
+    },
+    {
+      "from": "step_sd",
+      "to": "y1"
+    },
+    {
+      "from": "y_start",
+      "to": "y1"
+    },
+    {
+      "from": "x1",
+      "to": "x"
+    },
+    {
+      "from": "bx",
+      "to": "x"
+    },
+    {
+      "from": "dt",
+      "to": "x"
+    },
+    {
+      "from": "step_sd",
+      "to": "x"
+    },
+    {
+      "from": "x",
+      "to": "x"
+    },
+    {
+      "from": "y1",
+      "to": "y"
+    },
+    {
+      "from": "by",
+      "to": "y"
+    },
+    {
+      "from": "dt",
+      "to": "y"
+    },
+    {
+      "from": "step_sd",
+      "to": "y"
+    },
+    {
+      "from": "y",
+      "to": "y"
+    },
+    {
+      "from": "lambda_x",
+      "to": "bx"
+    },
+    {
+      "from": "lambda_y",
+      "to": "bx"
+    },
+    {
+      "from": "obs_amp",
+      "to": "bx"
+    },
+    {
+      "from": "obs_width",
+      "to": "bx"
+    },
+    {
+      "from": "x",
+      "to": "bx"
+    },
+    {
+      "from": "y",
+      "to": "bx"
+    },
+    {
+      "from": "lambda_x",
+      "to": "by"
+    },
+    {
+      "from": "lambda_y",
+      "to": "by"
+    },
+    {
+      "from": "obs_amp",
+      "to": "by"
+    },
+    {
+      "from": "obs_width",
+      "to": "by"
+    },
+    {
+      "from": "x",
+      "to": "by"
+    },
+    {
+      "from": "y",
+      "to": "by"
+    },
+    {
+      "from": "M",
+      "to": "bxM"
+    },
+    {
+      "from": "lambda_x",
+      "to": "bxM"
+    },
+    {
+      "from": "lambda_y",
+      "to": "bxM"
+    },
+    {
+      "from": "obs_amp",
+      "to": "bxM"
+    },
+    {
+      "from": "obs_width",
+      "to": "bxM"
+    },
+    {
+      "from": "x",
+      "to": "bxM"
+    },
+    {
+      "from": "y",
+      "to": "bxM"
+    },
+    {
+      "from": "M",
+      "to": "byM"
+    },
+    {
+      "from": "lambda_x",
+      "to": "byM"
+    },
+    {
+      "from": "lambda_y",
+      "to": "byM"
+    },
+    {
+      "from": "obs_amp",
+      "to": "byM"
+    },
+    {
+      "from": "obs_width",
+      "to": "byM"
+    },
+    {
+      "from": "x",
+      "to": "byM"
+    },
+    {
+      "from": "y",
+      "to": "byM"
+    },
+    {
+      "from": "M",
+      "to": "obs_x_end"
+    },
+    {
+      "from": "bxM",
+      "to": "obs_x_end"
+    },
+    {
+      "from": "dt",
+      "to": "obs_x_end"
+    },
+    {
+      "from": "step_sd",
+      "to": "obs_x_end"
+    },
+    {
+      "from": "x",
+      "to": "obs_x_end"
+    },
+    {
+      "from": "M",
+      "to": "obs_y_end"
+    },
+    {
+      "from": "byM",
+      "to": "obs_y_end"
+    },
+    {
+      "from": "dt",
+      "to": "obs_y_end"
+    },
+    {
+      "from": "step_sd",
+      "to": "obs_y_end"
+    },
+    {
+      "from": "y",
+      "to": "obs_y_end"
+    }
+  ],
+  "model": "obstacle_brownian_bridge",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "x_start",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "x_start"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "y_start",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "y_start"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "T",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "T"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "M",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "M"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "sigma",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "sigma"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "lambda_x",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "lambda_x"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "lambda_y",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "lambda_y"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "obs_amp",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "obs_amp"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "obs_width",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "obs_width"
+    },
+    {
+      "direct_parents": [
+        "M",
+        "T"
+      ],
+      "expr": "T / (M + 1)",
+      "id": "dt",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "dt"
+    },
+    {
+      "direct_parents": [
+        "dt",
+        "sigma"
+      ],
+      "expr": "sigma * sqrt(dt)",
+      "id": "step_sd",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "step_sd"
+    },
+    {
+      "direct_parents": [
+        "lambda_x",
+        "lambda_y",
+        "obs_amp",
+        "obs_width",
+        "x_start",
+        "y_start"
+      ],
+      "expr": "_obstacle_drift(x_start, y_start, lambda_x, lambda_y, obs_amp, obs_width)",
+      "id": "bx0",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "bx0"
+    },
+    {
+      "direct_parents": [
+        "lambda_x",
+        "lambda_y",
+        "obs_amp",
+        "obs_width",
+        "x_start",
+        "y_start"
+      ],
+      "expr": "_obstacle_drift(x_start, y_start, lambda_x, lambda_y, obs_amp, obs_width)",
+      "id": "by0",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "by0"
+    },
+    {
+      "direct_parents": [
+        "bx0",
+        "dt",
+        "step_sd",
+        "x_start"
+      ],
+      "expr": "Normal(x_start + dt * bx0, step_sd)",
+      "id": "x1",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "x1"
+    },
+    {
+      "direct_parents": [
+        "by0",
+        "dt",
+        "step_sd",
+        "y_start"
+      ],
+      "expr": "Normal(y_start + dt * by0, step_sd)",
+      "id": "y1",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "y1"
+    },
+    {
+      "direct_parents": [
+        "x1",
+        "bx",
+        "dt",
+        "step_sd",
+        "x"
+      ],
+      "expr": "Normal(x[k - 1] + dt * bx, step_sd)",
+      "id": "x",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "x"
+    },
+    {
+      "direct_parents": [
+        "y1",
+        "by",
+        "dt",
+        "step_sd",
+        "y"
+      ],
+      "expr": "Normal(y[k - 1] + dt * by, step_sd)",
+      "id": "y",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "y"
+    },
+    {
+      "direct_parents": [
+        "lambda_x",
+        "lambda_y",
+        "obs_amp",
+        "obs_width",
+        "x",
+        "y"
+      ],
+      "expr": "_obstacle_drift(x[k - 1], y[k - 1], lambda_x, lambda_y, obs_amp, obs_width)",
+      "id": "bx",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "bx"
+    },
+    {
+      "direct_parents": [
+        "lambda_x",
+        "lambda_y",
+        "obs_amp",
+        "obs_width",
+        "x",
+        "y"
+      ],
+      "expr": "_obstacle_drift(x[k - 1], y[k - 1], lambda_x, lambda_y, obs_amp, obs_width)",
+      "id": "by",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "by"
+    },
+    {
+      "direct_parents": [
+        "M",
+        "lambda_x",
+        "lambda_y",
+        "obs_amp",
+        "obs_width",
+        "x",
+        "y"
+      ],
+      "expr": "_obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp, obs_width)",
+      "id": "bxM",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "bxM"
+    },
+    {
+      "direct_parents": [
+        "M",
+        "lambda_x",
+        "lambda_y",
+        "obs_amp",
+        "obs_width",
+        "x",
+        "y"
+      ],
+      "expr": "_obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp, obs_width)",
+      "id": "byM",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "byM"
+    },
+    {
+      "direct_parents": [
+        "M",
+        "bxM",
+        "dt",
+        "step_sd",
+        "x"
+      ],
+      "expr": "Normal(x[M] + dt * bxM, step_sd)",
+      "id": "obs_x_end",
+      "kind": "observed",
+      "plate_id": null,
+      "symbol": "obs_x_end"
+    },
+    {
+      "direct_parents": [
+        "M",
+        "byM",
+        "dt",
+        "step_sd",
+        "y"
+      ],
+      "expr": "Normal(y[M] + dt * byM, step_sd)",
+      "id": "obs_y_end",
+      "kind": "observed",
+      "plate_id": null,
+      "symbol": "obs_y_end"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "k",
+      "kind": "for",
+      "label": "for k in 2:M",
+      "parent_plate": null,
+      "range_expr": "2:M"
+    }
+  ],
+  "stochastic_parents": {
+    "obs_x_end": [
+      "x",
+      "y"
+    ],
+    "obs_y_end": [
+      "x",
+      "y"
+    ],
+    "x": [
+      "x",
+      "x1",
+      "y"
+    ],
+    "x1": [],
+    "y": [
+      "x",
+      "y",
+      "y1"
+    ],
+    "y1": []
+  }
+}

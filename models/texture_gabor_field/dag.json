@@ -1,0 +1,267 @@
+{
+  "args": [
+    "gx",
+    "gy",
+    "pixels",
+    "K"
+  ],
+  "edges": [
+    {
+      "from": "amp",
+      "to": "img_pred"
+    },
+    {
+      "from": "cx",
+      "to": "img_pred"
+    },
+    {
+      "from": "cy",
+      "to": "img_pred"
+    },
+    {
+      "from": "freq",
+      "to": "img_pred"
+    },
+    {
+      "from": "gx",
+      "to": "img_pred"
+    },
+    {
+      "from": "gy",
+      "to": "img_pred"
+    },
+    {
+      "from": "mu0",
+      "to": "img_pred"
+    },
+    {
+      "from": "phase",
+      "to": "img_pred"
+    },
+    {
+      "from": "scale",
+      "to": "img_pred"
+    },
+    {
+      "from": "theta",
+      "to": "img_pred"
+    },
+    {
+      "from": "img_pred",
+      "to": "obs_pixels"
+    },
+    {
+      "from": "sigma",
+      "to": "obs_pixels"
+    }
+  ],
+  "model": "texture_gabor_field",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "gx",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "gx"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "gy",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "gy"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(0.0, 1.0)",
+      "id": "mu0",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "mu0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 0.5)",
+      "id": "sigma",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "sigma"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 1.5)",
+      "id": "amp",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "amp"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(0.4, 0.6)",
+      "id": "freq",
+      "kind": "latent",
+      "plate_id": "plate_2",
+      "symbol": "freq"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Uniform(-pi / 2, pi / 2)",
+      "id": "theta",
+      "kind": "latent",
+      "plate_id": "plate_3",
+      "symbol": "theta"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Uniform(-pi, pi)",
+      "id": "phase",
+      "kind": "latent",
+      "plate_id": "plate_4",
+      "symbol": "phase"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(0.0, 0.6)",
+      "id": "cx",
+      "kind": "latent",
+      "plate_id": "plate_5",
+      "symbol": "cx"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(0.0, 0.6)",
+      "id": "cy",
+      "kind": "latent",
+      "plate_id": "plate_6",
+      "symbol": "cy"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(-0.3, 0.4)",
+      "id": "scale",
+      "kind": "latent",
+      "plate_id": "plate_7",
+      "symbol": "scale"
+    },
+    {
+      "direct_parents": [
+        "amp",
+        "cx",
+        "cy",
+        "freq",
+        "gx",
+        "gy",
+        "mu0",
+        "phase",
+        "scale",
+        "theta"
+      ],
+      "expr": "_render_gabor_patch(gx, gy, mu0, amp, freq, theta, phase, cx, cy, scale)",
+      "id": "img_pred",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "img_pred"
+    },
+    {
+      "direct_parents": [
+        "img_pred",
+        "sigma"
+      ],
+      "expr": "Normal(img_pred[i], sigma)",
+      "id": "obs_pixels",
+      "kind": "observed",
+      "plate_id": "plate_8",
+      "symbol": "obs_pixels"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_2",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_3",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_4",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_5",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_6",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_7",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (K)",
+      "parent_plate": null,
+      "range_expr": "K"
+    },
+    {
+      "id": "plate_8",
+      "index_var": "i",
+      "kind": "batch",
+      "label": "@batch i in eachindex(pixels)",
+      "parent_plate": null,
+      "range_expr": "eachindex(pixels)"
+    }
+  ],
+  "stochastic_parents": {
+    "amp": [],
+    "cx": [],
+    "cy": [],
+    "freq": [],
+    "mu0": [],
+    "obs_pixels": [
+      "amp",
+      "cx",
+      "cy",
+      "freq",
+      "mu0",
+      "phase",
+      "scale",
+      "sigma",
+      "theta"
+    ],
+    "phase": [],
+    "scale": [],
+    "sigma": [],
+    "theta": []
+  }
+}
