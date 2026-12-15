@@ -1,0 +1,18 @@
+{
+  "id": "prior_imh",
+  "name": "Prior Independence Metropolis-Hastings",
+  "short_name": "Prior-IMH",
+  "family": "Zero-Order",
+  "tier": "L0",
+  "requires": {
+    "support": ["continuous", "discrete", "mixed"],
+    "differentiable": false,
+    "capabilities": ["wren_model"]
+  },
+  "sources": [
+    {
+      "citation": "Tierney, L. (1994). Markov chains for exploring posterior distributions. Annals of Statistics, 22(4), 1701-1728.",
+      "url": "https://doi.org/10.1214/aos/1176325750"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "rwmh",
+  "name": "Random-Walk Metropolis-Hastings (Adaptive Isotropic)",
+  "short_name": "RWMH",
+  "family": "Zero-Order",
+  "tier": "L1",
+  "requires": {
+    "support": ["continuous"],
+    "differentiable": true,
+    "capabilities": ["logdensity"]
+  },
+  "sources": [
+    {
+      "citation": "Metropolis, N., Rosenbluth, A. W., Rosenbluth, M. N., Teller, A. H., & Teller, E. (1953). Equation of state calculations by fast computing machines. J. Chem. Phys., 21(6), 1087-1092.",
+      "url": "https://doi.org/10.1063/1.1699114"
+    }
+  ]
+}

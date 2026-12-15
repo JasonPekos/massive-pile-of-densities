@@ -1,0 +1,22 @@
+{
+  "id": "nuts",
+  "name": "NUTS (Wren / DynamicHMC + ForwardDiff)",
+  "short_name": "NUTS",
+  "family": "HMC",
+  "tier": "L1",
+  "requires": {
+    "support": ["continuous"],
+    "differentiable": true,
+    "capabilities": ["logdensity_and_gradient"]
+  },
+  "sources": [
+    {
+      "citation": "Hoffman, M. D., & Gelman, A. (2014). The No-U-Turn Sampler: adaptively setting path lengths in Hamiltonian Monte Carlo. JMLR, 15(1), 1593-1623.",
+      "url": "https://jmlr.org/papers/v15/hoffman14a.html"
+    },
+    {
+      "citation": "Betancourt, M. (2017). A conceptual introduction to Hamiltonian Monte Carlo. arXiv:1701.02434.",
+      "url": "https://arxiv.org/abs/1701.02434"
+    }
+  ]
+}

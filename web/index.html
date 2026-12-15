@@ -48,17 +48,17 @@
 
       <div class="doc-card">
         <h2>Running Verification &amp; Benchmarks Locally</h2>
-        <pre><code class="language-bash"># 1. Run the full anti-slop CI suite (constrained parity, pushforward equivalence, AD, DAGs)
+        <pre><code class="language-bash"># 1. Verify all models (constrained parity, pushforward equivalence, AD, Pretty DAG IR proofs)
 julia --project=. scripts/verify_all.jl
 
-# 2. Regenerate Wren IR companion DAGs (dag.json + dag.mmd)
-julia --project=. scripts/build_dags.jl
+# 2. Verify all sampler plugins (3D correlated Gaussian + mixed Beta-Binomial correctness checks)
+julia --project=. scripts/verify_samplers.jl
 
-# 3. Rebuild this gallery site (reuses cached benchmarks.json by default)
-julia --project=. scripts/build_site.jl
+# 3. Incrementally benchmark a single new sampler plugin across all compatible models
+julia --project=. scripts/run_sampler.jl dag_block_gibbs
 
-# 4. Re-run 4-sampler smoke benchmarks and rebuild
-julia --project=. scripts/build_site.jl --bench</code></pre>
+# 4. Rebuild this gallery site (reuses cached benchmarks.json by default)
+julia --project=. scripts/build_site.jl</code></pre>
       </div>
 
       <div class="doc-card">

@@ -1,0 +1,22 @@
+{
+  "id": "dag_block_gibbs",
+  "name": "DAG-Ordered Coordinate Metropolis-within-Gibbs (L2)",
+  "short_name": "DAG-Gibbs",
+  "family": "Structured/Gibbs",
+  "tier": "L2",
+  "requires": {
+    "support": ["continuous", "discrete", "mixed"],
+    "differentiable": false,
+    "capabilities": ["wren_ir", "dag_structure"]
+  },
+  "sources": [
+    {
+      "citation": "Geman, S., & Geman, D. (1984). Stochastic relaxation, Gibbs distributions, and the Bayesian restoration of images. IEEE TPAMI, PAMI-6(6), 721-741.",
+      "url": "https://doi.org/10.1109/TPAMI.1984.4767596"
+    },
+    {
+      "citation": "Müller, P. (1991). A generic approach to posterior integration and Gibbs sampling. Technical Report 91-09, Purdue University.",
+      "url": "https://www.stat.purdue.edu/research/technical_reports/pdfs/1991/tr91-09.pdf"
+    }
+  ]
+}

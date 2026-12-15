@@ -4,13 +4,19 @@ using JSON
 using Random
 using LinearAlgebra
 using ForwardDiff
+using LogDensityProblems
 using Wren
+using Wren.Dists
 using Wren: WrenCore
 using Wren.WrenCore: Model, VecModel, OriginalSpace, UnconstrainedSpace, FromPrior, FromValues,
     logjoint, logprior, loglikelihood, logjoint_transformed, simulate, parameters,
     lp, lp_and_grad
 
 export ModelEntry,
+    DensityTarget,
+    CountingLogDensity,
+    SamplerResult,
+    SamplerPlugin,
     discover_problems,
     discover_models,
     load_problem_entries,
@@ -21,11 +27,17 @@ export ModelEntry,
     verify_dag_layout,
     verify_model,
     verify_all,
+    build_density_target,
+    discover_samplers,
+    is_compatible,
+    run_sampler_plugin,
+    verify_sampler,
     run_smoke_benchmarks
 
 include("dag.jl")
 include("dag_layout.jl")
 include("verify.jl")
+include("samplers.jl")
 include("bench.jl")
 
 end # module

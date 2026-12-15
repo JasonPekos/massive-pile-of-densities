@@ -662,6 +662,32 @@
       "samples_per_sec": 86952.63,
       "short_name": "PT-RWMH",
       "status": "ok"
+    },
+    {
+      "accept_rate": 0.18,
+      "dag_blocks": 5,
+      "elapsed_sec": 0.0257,
+      "ess_per_1k_evals": 1.819,
+      "ess_per_sec": 318.92,
+      "family": "Structured/Gibbs",
+      "id": "dag_block_gibbs",
+      "latent_order": [
+        "eps",
+        "gamma",
+        "log_beta1",
+        "sigma_beta",
+        "log_beta"
+      ],
+      "median_ess": 8.19,
+      "min_ess": 3.57,
+      "n_grad_evals": 0,
+      "n_lp_evals": 4501,
+      "n_samples": 300,
+      "name": "DAG-Ordered Coordinate Metropolis-within-Gibbs (L2)",
+      "samples_per_sec": 11683.24,
+      "short_name": "DAG-Gibbs",
+      "status": "ok",
+      "tier": "L2"
     }
   ]
 }

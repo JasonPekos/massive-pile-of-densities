@@ -1,0 +1,22 @@
+{
+  "id": "pt_rwmh",
+  "name": "Parallel Tempering RWMH (4 Ladders)",
+  "short_name": "PT-RWMH",
+  "family": "Tempered",
+  "tier": "L1",
+  "requires": {
+    "support": ["continuous"],
+    "differentiable": true,
+    "capabilities": ["logdensity"]
+  },
+  "sources": [
+    {
+      "citation": "Swendsen, R. H., & Wang, J. S. (1986). Replica Monte Carlo simulation of spin-glasses. Phys. Rev. Lett., 57(21), 2607.",
+      "url": "https://doi.org/10.1103/PhysRevLett.57.2607"
+    },
+    {
+      "citation": "Syed, S., Bouchard-Côté, A., Deligiannidis, G., & Doucet, A. (2022). Non-reversible parallel tempering: a scalable highly parallel MCMC scheme. JRSS-B, 84(2), 321-350.",
+      "url": "https://doi.org/10.1111/rssb.12464"
+    }
+  ]
+}

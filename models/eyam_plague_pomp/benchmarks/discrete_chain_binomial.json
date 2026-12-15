@@ -449,6 +449,32 @@
       "samples_per_sec": 13849.16,
       "short_name": "Mixed-MH",
       "status": "ok"
+    },
+    {
+      "accept_rate": 0.11,
+      "dag_blocks": 5,
+      "elapsed_sec": 0.0334,
+      "ess_per_1k_evals": 0.131,
+      "ess_per_sec": 29.96,
+      "family": "Structured/Gibbs",
+      "id": "dag_block_gibbs",
+      "latent_order": [
+        "beta",
+        "eps",
+        "gamma",
+        "dSI",
+        "dIR"
+      ],
+      "median_ess": 1.0,
+      "min_ess": 1.0,
+      "n_grad_evals": 0,
+      "n_lp_evals": 7613,
+      "n_samples": 300,
+      "name": "DAG-Ordered Coordinate Metropolis-within-Gibbs (L2)",
+      "samples_per_sec": 8988.43,
+      "short_name": "DAG-Gibbs",
+      "status": "ok",
+      "tier": "L2"
     }
   ]
 }

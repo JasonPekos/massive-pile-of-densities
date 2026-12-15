@@ -1,0 +1,18 @@
+{
+  "id": "mala",
+  "name": "MALA (Adaptive Metropolis-Adjusted Langevin)",
+  "short_name": "MALA",
+  "family": "Gradient",
+  "tier": "L1",
+  "requires": {
+    "support": ["continuous"],
+    "differentiable": true,
+    "capabilities": ["logdensity_and_gradient"]
+  },
+  "sources": [
+    {
+      "citation": "Roberts, G. O., & Tweedie, R. L. (1996). Exponential convergence of Langevin distributions and their discrete approximations. Bernoulli, 2(4), 341-363.",
+      "url": "https://doi.org/10.2307/3318418"
+    }
+  ]
+}

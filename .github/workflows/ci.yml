@@ -22,3 +22,6 @@ jobs:
 
       - name: Run anti-slop model & DAG verification suite
         run: julia --project=. scripts/verify_all.jl
+
+      - name: Run anti-slop sampler correctness verification suite
+        run: julia --project=. scripts/verify_samplers.jl

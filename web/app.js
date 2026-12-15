@@ -5,7 +5,7 @@ const SAMPLER_COLORS = {
   MALA: "#d97706",
   RWMH: "#dc2626",
   "PT-RWMH": "#059669",
-  "Mixed-MH": "#7c3aed",
+  "DAG-Gibbs": "#7c3aed",
   "Prior-IMH": "#0891b2",
 };
 
@@ -648,7 +648,7 @@ function renderSamplerDotPlot(benchmarks, logScale) {
       if (!Number.isFinite(val)) return;
       const cx = mapX(val);
       const color = samplerColor(s.short_name, sIdx);
-      const tip = `<strong>${esc(s.name)}</strong><br/>${m.label}: <b>${val}</b><br/>min ESS: ${s.min_ess} · elapsed: ${s.elapsed_sec}s${s.accept_rate !== undefined ? ` · acc: ${(s.accept_rate * 100).toFixed(0)}%` : ""}`;
+      const tip = `<strong>${esc(s.name)}</strong>${s.tier ? ` <span style="opacity:.7">[${esc(s.tier)}]</span>` : ""}<br/>${m.label}: <b>${val}</b><br/>min ESS: ${s.min_ess} · elapsed: ${s.elapsed_sec}s${s.accept_rate !== undefined ? ` · acc: ${(s.accept_rate * 100).toFixed(0)}%` : ""}${s.n_lp_evals ? `<br/>lp evals: ${s.n_lp_evals} · grad evals: ${s.n_grad_evals || 0}` : ""}`;
       svg += `<circle class="dot-point" cx="${cx.toFixed(1)}" cy="${y}" r="6.5" fill="${color}" fill-opacity="0.88" stroke="#1b2430" stroke-width="1.5" data-tip="${esc(tip)}" style="cursor:pointer"/>`;
     });
   });
@@ -849,7 +849,8 @@ function renderBenchQuadrant(p, v) {
   legendEl.innerHTML = okSamplers
     .map((s, idx) => {
       const col = samplerColor(s.short_name, idx);
-      return `<span class="legend-item"><span class="legend-dot" style="background:${col}"></span>${esc(s.short_name)} <span style="color:var(--ink-muted)">(${esc(s.family)})</span></span>`;
+      const tierStr = s.tier ? `${s.tier} · ${s.family}` : s.family;
+      return `<span class="legend-item"><span class="legend-dot" style="background:${col}"></span>${esc(s.short_name)} <span style="color:var(--ink-muted)">(${esc(tierStr)})</span></span>`;
     })
     .join("");
 

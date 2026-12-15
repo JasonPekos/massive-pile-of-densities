@@ -87,9 +87,16 @@ function main()
             bench_data = if force_bench || !isfile(bench_path)
                 n_warm, n_samp = (entry.problem_id == "birthday_gp" && entry.variant_id != "marginal") ? (80, 140) : (200, 400)
                 is_diff = Bool(get(entry.meta, "differentiable", true))
-                println("  -> Running smoke benchmarks (differentiable=$is_diff; n=$n_samp)...")
+                supp = String(get(entry.meta, "support", "continuous"))
+                println("  -> Running plugin benchmarks (support=$supp, differentiable=$is_diff; n=$n_samp)...")
                 bd, chn = Base.invokelatest(
-                    run_smoke_benchmarks, entry.model; differentiable=is_diff, n_warmup=n_warm, n_samples=n_samp
+                    run_smoke_benchmarks,
+                    entry.model;
+                    repo_root=REPO_ROOT,
+                    support=supp,
+                    differentiable=is_diff,
+                    n_warmup=n_warm,
+                    n_samples=n_samp,
                 )
                 nuts_chain = chn
                 write(bench_path, JSON.json(bd, 2) * "\n")
