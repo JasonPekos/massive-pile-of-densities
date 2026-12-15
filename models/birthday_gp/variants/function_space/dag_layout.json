@@ -1,0 +1,46 @@
+{
+  "style": "bishop",
+  "width": 560,
+  "height": 340,
+  "plates": [
+    {
+      "id": "plate_obs",
+      "ir_plate_id": "plate_1",
+      "label": "i = 1 … N_obs",
+      "x": 165,
+      "y": 236,
+      "w": 230,
+      "h": 88
+    }
+  ],
+  "nodes": [
+    { "id": "alpha_trend", "ir_id": "alpha_trend", "label": "α", "sub": "1", "kind": "latent", "x": 64, "y": 54, "plate": null },
+    { "id": "ell_trend", "ir_id": "ell_trend", "label": "ℓ", "sub": "1", "kind": "latent", "x": 144, "y": 54, "plate": null },
+    { "id": "alpha_qp", "ir_id": "alpha_qp", "label": "α", "sub": "2", "kind": "latent", "x": 232, "y": 54, "plate": null },
+    { "id": "ell_per", "ir_id": "ell_per", "label": "ℓ", "sub": "per", "kind": "latent", "x": 312, "y": 54, "plate": null },
+    { "id": "ell_decay", "ir_id": "ell_decay", "label": "ℓ", "sub": "dec", "kind": "latent", "x": 392, "y": 54, "plate": null },
+    { "id": "intercept", "ir_id": "intercept", "label": "μ", "sub": "0", "kind": "latent", "x": 484, "y": 54, "plate": null },
+
+    { "id": "t_all", "ir_id": "t_all", "label": "t", "sub": "1:T", "kind": "constant", "x": 110, "y": 152, "plate": null },
+    { "id": "period", "ir_id": "period", "label": "p", "sub": "", "kind": "constant", "x": 164, "y": 152, "plate": null },
+    { "id": "f", "ir_id": "f", "label": "f", "sub": "1:T", "kind": "latent", "x": 276, "y": 152, "plate": null },
+
+    { "id": "obs_y_obs", "ir_id": "obs_y_obs", "label": "y", "sub": "i", "kind": "observed", "x": 276, "y": 278, "plate": "plate_obs" },
+    { "id": "sigma", "ir_id": "sigma", "label": "σ", "sub": "", "kind": "latent", "x": 484, "y": 278, "plate": null }
+  ],
+  "edges": [
+    { "from": "alpha_trend", "to": "f" },
+    { "from": "ell_trend", "to": "f" },
+    { "from": "alpha_qp", "to": "f" },
+    { "from": "ell_per", "to": "f" },
+    { "from": "ell_decay", "to": "f" },
+    { "from": "intercept", "to": "f" },
+    { "from": "t_all", "to": "f" },
+    { "from": "period", "to": "f" },
+    { "from": "f", "to": "obs_y_obs" },
+    { "from": "sigma", "to": "obs_y_obs" }
+  ],
+  "annotations": [
+    { "x": 276, "y": 18, "text": "Function-space (centered) latent GP with forecast block (T = N_obs + N_fore)" }
+  ]
+}

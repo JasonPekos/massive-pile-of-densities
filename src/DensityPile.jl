@@ -11,7 +11,9 @@ using Wren.WrenCore: Model, VecModel, OriginalSpace, UnconstrainedSpace, FromPri
     lp, lp_and_grad
 
 export ModelEntry,
+    discover_problems,
     discover_models,
+    load_problem_entries,
     load_model_entry,
     extract_dag,
     dag_to_mermaid,

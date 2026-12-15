@@ -1,0 +1,51 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for birthday_gp_weight_space
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    t_all["t_all: arg"]
+    n_obs["n_obs: arg"]
+    period["period: arg"]
+    decomp["decomp: arg"]
+    V_rot["V_rot: arg"]
+    u_inducing["u_inducing: arg"]
+    intercept(("intercept: Normal(0.0, 1.0)"))
+    alpha_trend(("alpha_trend: HalfNormal(0.0, 1.0)"))
+    ell_trend(("ell_trend: LogNormal(0.6, 0.6)"))
+    alpha_qp(("alpha_qp: HalfNormal(0.0, 1.0)"))
+    ell_per(("ell_per: LogNormal(-0.1, 0.5)"))
+    ell_decay(("ell_decay: LogNormal(1.4, 0.7)"))
+    sigma(("sigma: HalfNormal(0.0, 0.5)"))
+    Phi["Phi: _compute_phi(t_all, n_obs, alpha_trend, ell_trend, alpha..."]
+    f["f: intercept .+ Phi * z"]
+    subgraph plate_1["iid (r_dim)"]
+        z(("z: Normal(0.0, 1.0)"))
+    end
+    subgraph plate_2["@batch i in 1:n_obs"]
+        obs_y_obs(["obs_y_obs: Normal(f[i], sigma)"])
+    end
+
+    V_rot --> Phi
+    alpha_qp --> Phi
+    alpha_trend --> Phi
+    decomp --> Phi
+    ell_decay --> Phi
+    ell_per --> Phi
+    ell_trend --> Phi
+    n_obs --> Phi
+    period --> Phi
+    t_all --> Phi
+    u_inducing --> Phi
+    Phi --> f
+    intercept --> f
+    z --> f
+    f --> obs_y_obs
+    sigma --> obs_y_obs
+
+    class intercept,alpha_trend,ell_trend,alpha_qp,ell_per,ell_decay,sigma,z latent
+    class obs_y_obs observed
+    class Phi,f deterministic
+    class t_all,n_obs,period,decomp,V_rot,u_inducing data

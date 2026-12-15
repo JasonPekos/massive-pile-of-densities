@@ -1,0 +1,43 @@
+{
+  "style": "bishop",
+  "width": 500,
+  "height": 325,
+  "plates": [
+    {
+      "id": "plate_z",
+      "ir_plate_id": "plate_1",
+      "label": "j = 1 … J",
+      "x": 295,
+      "y": 32,
+      "w": 150,
+      "h": 82
+    },
+    {
+      "id": "plate_y",
+      "ir_plate_id": "plate_2",
+      "label": "j = 1 … J",
+      "x": 140,
+      "y": 218,
+      "w": 240,
+      "h": 88
+    }
+  ],
+  "nodes": [
+    { "id": "mu", "ir_id": "mu", "label": "μ", "sub": "", "kind": "latent", "x": 110, "y": 72, "plate": null },
+    { "id": "tau", "ir_id": "tau", "label": "τ", "sub": "", "kind": "latent", "x": 210, "y": 72, "plate": null },
+    { "id": "z", "ir_id": "z", "label": "z", "sub": "j", "kind": "latent", "x": 362, "y": 72, "plate": "plate_z" },
+    { "id": "theta", "ir_id": "theta", "label": "θ", "sub": "j", "kind": "deterministic", "x": 240, "y": 162, "plate": null },
+    { "id": "obs_y", "ir_id": "obs_y", "label": "y", "sub": "j", "kind": "observed", "x": 240, "y": 258, "plate": "plate_y" },
+    { "id": "sigma", "ir_id": "sigma", "label": "σ", "sub": "j", "kind": "constant", "x": 334, "y": 258, "plate": "plate_y" }
+  ],
+  "edges": [
+    { "from": "mu", "to": "theta" },
+    { "from": "tau", "to": "theta" },
+    { "from": "z", "to": "theta" },
+    { "from": "theta", "to": "obs_y" },
+    { "from": "sigma", "to": "obs_y" }
+  ],
+  "annotations": [
+    { "x": 250, "y": 18, "text": "Non-centered Eight Schools: θⱼ = μ + τ·zⱼ" }
+  ]
+}

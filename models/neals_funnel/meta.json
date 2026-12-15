@@ -1,6 +1,6 @@
 {
   "id": "neals_funnel",
-  "name": "Neal's Funnel (Centered, 10D)",
+  "name": "Neal's Funnel (10D)",
   "domain": "synthetic_geometry",
   "tier": 1,
   "support": "continuous",
@@ -11,10 +11,10 @@
     "varying_curvature",
     "hmc_divergences"
   ],
-  "description": "Radford Neal's classic 10-dimensional hierarchical funnel in centered parameterization: v ~ N(0, 3), x_1..x_9 ~ N(0, exp(v/2)). Exponentially varying curvature across v causes standard HMC/NUTS to miss the narrow neck while exact analytical marginals are known.",
+  "description": "Radford Neal's classic 10-dimensional hierarchical funnel. Comparing centered vs. non-centered variants contrasts exponentially varying curvature against an exact isotropic Gaussian diffeomorphism.",
   "scaling_knobs": {
-    "D": "Number of lower-level variables x_i (default 9 -> dim 10)",
-    "v_sd": "Standard deviation of log-scale variable v (default 3.0; larger values sharpen the funnel exponentially)"
+    "D": "Number of lower-level variables (default 9 -> dim 10)",
+    "v_sd": "Standard deviation of log-scale variable v (default 3.0)"
   },
   "sources": [
     {
@@ -22,7 +22,7 @@
       "url": "https://doi.org/10.1214/aos/1056562461"
     },
     {
-      "citation": "Betancourt, M., & Girolami, M. (2015). Hamiltonian Monte Carlo for hierarchical models. Current Trends in Bayesian Methodology with Applications, 79(30), 2-4.",
+      "citation": "Betancourt, M., & Girolami, M. (2015). Hamiltonian Monte Carlo for hierarchical models. arXiv:1312.0906.",
       "url": "https://arxiv.org/abs/1312.0906"
     }
   ],
@@ -31,5 +31,26 @@
     "n_test_points": 6,
     "logdensity_tol": 1e-8,
     "reference": "Distributions.jl independent constrained logjoint"
-  }
+  },
+  "variants": [
+    {
+      "id": "centered",
+      "label": "Centered (v, x)",
+      "variant_dir": "centered",
+      "relation": "canonical",
+      "suites": ["core", "ablation:reparam"],
+      "pathologies": ["funnel", "varying_curvature", "hmc_divergences"],
+      "description": "Centered parameterization: v ~ N(0, 3), x_i | v ~ N(0, exp(v/2)). Exponentially narrowing neck below v = -3 causes standard HMC/NUTS to diverge."
+    },
+    {
+      "id": "noncentered",
+      "label": "Non-Centered (v, z)",
+      "variant_dir": "noncentered",
+      "relation": "exact_reparameterization",
+      "reference_variant": "centered",
+      "suites": ["core", "ablation:reparam"],
+      "pathologies": ["exact_reparam_baseline"],
+      "description": "Exact non-centered diffeomorphism: v ~ N(0, 3), z_i ~ N(0, 1), x_i = exp(v/2) * z_i. Flattens the funnel into an isotropic Gaussian while defining the exact same pushforward measure over (v, x)."
+    }
+  ]
 }

@@ -1,0 +1,36 @@
+{
+  "style": "bishop",
+  "width": 560,
+  "height": 310,
+  "plates": [],
+  "nodes": [
+    { "id": "alpha_trend", "ir_id": "alpha_trend", "label": "α", "sub": "1", "kind": "latent", "x": 64, "y": 56, "plate": null },
+    { "id": "ell_trend", "ir_id": "ell_trend", "label": "ℓ", "sub": "1", "kind": "latent", "x": 144, "y": 56, "plate": null },
+    { "id": "alpha_qp", "ir_id": "alpha_qp", "label": "α", "sub": "2", "kind": "latent", "x": 236, "y": 56, "plate": null },
+    { "id": "ell_per", "ir_id": "ell_per", "label": "ℓ", "sub": "per", "kind": "latent", "x": 316, "y": 56, "plate": null },
+    { "id": "ell_decay", "ir_id": "ell_decay", "label": "ℓ", "sub": "dec", "kind": "latent", "x": 396, "y": 56, "plate": null },
+    { "id": "sigma", "ir_id": "sigma", "label": "σ", "sub": "", "kind": "latent", "x": 484, "y": 56, "plate": null },
+
+    { "id": "t_obs", "ir_id": "t_obs", "label": "t", "sub": "obs", "kind": "constant", "x": 110, "y": 156, "plate": null },
+    { "id": "period", "ir_id": "period", "label": "p", "sub": "", "kind": "constant", "x": 168, "y": 156, "plate": null },
+    { "id": "K_obs", "ir_id": "K_obs", "label": "K", "sub": "oo", "kind": "deterministic", "x": 280, "y": 156, "plate": null },
+
+    { "id": "intercept", "ir_id": "intercept", "label": "μ", "sub": "0", "kind": "latent", "x": 424, "y": 248, "plate": null },
+    { "id": "obs_y_obs", "ir_id": "obs_y_obs", "label": "y", "sub": "1:N", "kind": "observed", "x": 280, "y": 248, "plate": null }
+  ],
+  "edges": [
+    { "from": "alpha_trend", "to": "K_obs" },
+    { "from": "ell_trend", "to": "K_obs" },
+    { "from": "alpha_qp", "to": "K_obs" },
+    { "from": "ell_per", "to": "K_obs" },
+    { "from": "ell_decay", "to": "K_obs" },
+    { "from": "sigma", "to": "K_obs" },
+    { "from": "t_obs", "to": "K_obs" },
+    { "from": "period", "to": "K_obs" },
+    { "from": "K_obs", "to": "obs_y_obs" },
+    { "from": "intercept", "to": "obs_y_obs" }
+  ],
+  "annotations": [
+    { "x": 280, "y": 20, "text": "Analytically marginalized full-rank GP (7D)" }
+  ]
+}

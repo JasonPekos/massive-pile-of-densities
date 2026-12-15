@@ -1,0 +1,92 @@
+{
+  "id": "birthday_gp",
+  "name": "Birthday Problem Quasi-Periodic GP",
+  "domain": "gaussian_processes",
+  "tier": 1,
+  "support": "continuous",
+  "differentiable": true,
+  "pathologies": [
+    "gp_hyperparameter_ridge",
+    "cubic_likelihood_cost",
+    "latent_gp_funnel",
+    "multiscale_kernels"
+  ],
+  "description": "Quasi-periodic Gaussian process time-series decomposition (SE trend + periodic × decay seasonal kernel) with an out-of-sample forecast block, inspired by Gelman et al. (BDA3, Ch. 21) and Aki Vehtari's Stan Birthdays case study. Contrasts marginal, function-space, weight-space (Cholesky), in-sample-orthogonalized rotation, and low-rank Nyström formulations.",
+  "scaling_knobs": {
+    "N_obs": "Observed time steps (default 32 over 2.5 years)",
+    "N_fore": "Out-of-sample forecast block length (default 10 -> T = 42 total GP points)",
+    "M_inducing": "Inducing points for Nyström approximation (default 16)"
+  },
+  "sources": [
+    {
+      "citation": "Rasmussen, C. E., & Williams, C. K. I. (2006). Gaussian Processes for Machine Learning. MIT Press (Weight-space vs. Function-space views).",
+      "url": "https://gaussianprocess.org/gpml/"
+    },
+    {
+      "citation": "Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., & Rubin, D. B. (2013). Bayesian Data Analysis (3rd ed.), Chapter 21 (Birthdays).",
+      "url": "http://www.stat.columbia.edu/~gelman/book/"
+    },
+    {
+      "citation": "Murray, I., & Adams, R. P. (2010). Slice sampling covariance hyperparameters of latent Gaussian models. NeurIPS 23.",
+      "url": "https://proceedings.neurips.cc/paper/2010/hash/4d5b995358e7798bc7e9d9db83c612a5-Abstract.html"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 5,
+    "logdensity_tol": 1e-7,
+    "reference": "Distributions.jl independent constrained logjoint"
+  },
+  "variants": [
+    {
+      "id": "marginal",
+      "label": "Marginal (7D)",
+      "variant_dir": "marginal",
+      "relation": "marginalized",
+      "suites": ["core", "ablation:gp_decomps"],
+      "pathologies": ["gp_hyperparameter_ridge", "cubic_likelihood_cost", "multiscale_kernels"],
+      "description": "Analytically integrates out latent f into y_obs ~ MvNormal(μ₀, K_oo + σ²I). Only 7 hyperparameters, but O(N³) Cholesky per eval and requires Gaussian likelihood."
+    },
+    {
+      "id": "function_space",
+      "label": "Function-Space (Centered f + Forecast)",
+      "variant_dir": "function_space",
+      "relation": "canonical",
+      "suites": ["core", "ablation:gp_decomps"],
+      "pathologies": ["latent_gp_funnel", "gp_hyperparameter_ridge", "cubic_likelihood_cost"],
+      "description": "Rasmussen-Williams function-space (centered) latent GP with forecast block: f_{1:T} ~ MvNormal(μ₀, K_TT), y_{1:N} ~ Normal(f_{1:N}, σ). Strong N-dimensional funnel in weak-data regimes."
+    },
+    {
+      "id": "weight_space_chol",
+      "label": "Weight-Space (Cholesky Φ)",
+      "variant_dir": "weight_space",
+      "relation": "exact_reparameterization",
+      "reference_variant": "function_space",
+      "suites": ["core", "ablation:gp_decomps"],
+      "config": { "decomp": "cholesky", "rotate": "none" },
+      "pathologies": ["gp_hyperparameter_ridge", "coupled_likelihood_wall"],
+      "description": "Exact whitened weight-space reparameterization z ~ N(0, I_T), f = μ₀ + L·z via Cholesky L. Exact pushforward equivalence to function-space; conditional posterior of z remains dense/correlated."
+    },
+    {
+      "id": "weight_space_in_sample_orth",
+      "label": "Weight-Space (In-Sample Orthogonal ΦV)",
+      "variant_dir": "weight_space",
+      "relation": "exact_reparameterization",
+      "reference_variant": "function_space",
+      "suites": ["ablation:gp_decomps"],
+      "config": { "decomp": "cholesky", "rotate": "in_sample_orth" },
+      "pathologies": ["gp_hyperparameter_ridge", "orthogonalized_basis"],
+      "description": "Applies an exact orthogonal rotation Φ̃ = L·diag(V, I) so the in-sample block Φ̃_obs has mutually orthogonal columns — preserving K = Φ̃Φ̃' identically while diagonalizing the conditional Hessian of z for HMC/NUTS."
+    },
+    {
+      "id": "weight_space_nystrom_orth",
+      "label": "Weight-Space (Nyström M=16 + Orth)",
+      "variant_dir": "weight_space",
+      "relation": "approximation",
+      "suites": ["ablation:gp_decomps"],
+      "config": { "decomp": "nystrom", "rotate": "in_sample_orth", "m_inducing": 16 },
+      "pathologies": ["low_rank_approximation", "orthogonalized_basis"],
+      "description": "Low-rank Nyström basis Φ = K_{TM} L_{MM}^{-T} (M = 16 inducing points) followed by in-sample orthogonal rotation V. Drops dimension from 49D to 23D with diagonal conditional Hessian."
+    }
+  ]
+}

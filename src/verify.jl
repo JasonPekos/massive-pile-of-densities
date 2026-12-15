@@ -1,12 +1,18 @@
 # Anti-slop verification harness for Massive Pile of Densities
 #
-# Philosophy:
-#   - Compare models on the CONSTRAINED scale (pre-bijector, no Jacobian) via
-#     log-density differences Δlog p(θ_k, θ_0) so normalizing constants and
-#     PPL-specific bijector choices never cause false failures.
-#   - Verify AD gradients against central finite differences in BOTH constrained
-#     (`OriginalSpace`) and unconstrained (`UnconstrainedSpace`) parameterizations.
-#   - Verify companion DAG artifacts stay in sync with Wren's IR.
+# Supports BOTH:
+#   - Flat single-variant models: `models/<id>/model.jl`
+#   - Multi-variant problems:     `models/<problem_id>/meta.json` with a `variants`
+#     registry pointing to `variants/<variant_dir>/model.jl` + optional `config` presets.
+#
+# Guarantees checked in CI:
+#   1. Metadata schema + suite tags (`core`, `ablation:*`).
+#   2. Prior simulation + `OriginalSpace()` log-joint round-trip.
+#   3. Constrained-scale (pre-bijector, no Jacobian) reference parity via Δlog p.
+#   4. Exact pushforward equivalence for `exact_reparameterization` variant pairs:
+#      log p_variant(z) == log p_ref(T(z)) + log|det J_T(z)|.
+#   5. ForwardDiff vs. central finite-difference gradients in BOTH UnconstrainedSpace & OriginalSpace.
+#   6. Wren IR companion DAG extraction, drift check, and Bishop `dag_layout.json` equivalence proof.
 
 const REQUIRED_META_KEYS = (
     "id",
@@ -22,11 +28,27 @@ const REQUIRED_META_KEYS = (
 
 const VALID_TIERS = (1, 2, 3)
 const VALID_SUPPORTS = ("continuous", "discrete", "mixed", "dynamic")
+const VALID_RELATIONS = (
+    "canonical",
+    "exact_reparameterization",
+    "marginalized",
+    "approximation",
+    "discretization",
+)
 
 struct ModelEntry
-    id::String
-    dir::String
-    meta::Dict{String,Any}
+    id::String                      # Globally unique ID, e.g. "astro_radial_velocity" or "eight_schools/noncentered"
+    problem_id::String              # Top-level problem folder name
+    variant_id::String              # "default" for single-variant, else variant["id"]
+    variant_label::String           # Human label for UI variant switcher
+    relation::String                # canonical | exact_reparameterization | marginalized | approximation | discretization
+    reference_variant::Union{Nothing,String}
+    suites::Vector{String}          # e.g. ["core"], ["ablation:gp_decomps"]
+    problem_dir::String             # models/<problem_id>
+    variant_dir::String             # directory holding model.jl, dag.json, dag.mmd, dag_layout.json
+    meta::Dict{String,Any}          # merged problem + variant metadata
+    problem_meta::Dict{String,Any}  # raw problem-level meta.json
+    config::Dict{String,Any}        # variant-specific config dict passed to build_model
     data::Dict{String,Any}
     mod::Module
     model::Model
@@ -34,6 +56,9 @@ end
 
 struct VerificationReport
     id::String
+    problem_id::String
+    variant_id::String
+    suites::Vector{String}
     passed::Bool
     dimension::Int
     checks::Vector{Pair{String,Bool}}
@@ -41,53 +66,166 @@ struct VerificationReport
 end
 
 """
-    discover_models(repo_root::AbstractString) -> Vector{String}
+    discover_problems(repo_root::AbstractString) -> Vector{String}
 
-Return sorted paths to all model directories under `<repo_root>/models/`.
+Return sorted paths to all problem directories under `<repo_root>/models/`.
+A problem directory contains `meta.json` and either `model.jl` (single-variant)
+or a `variants/` subdirectory (multi-variant).
 """
-function discover_models(repo_root::AbstractString)
+function discover_problems(repo_root::AbstractString)
     models_root = joinpath(repo_root, "models")
     isdir(models_root) || error("Models directory not found: $models_root")
     dirs = String[]
     for name in sort(readdir(models_root))
         p = joinpath(models_root, name)
-        if isdir(p) && isfile(joinpath(p, "model.jl"))
+        if isdir(p) && isfile(joinpath(p, "meta.json")) &&
+           (isfile(joinpath(p, "model.jl")) || isdir(joinpath(p, "variants")))
             push!(dirs, p)
         end
     end
     return dirs
 end
 
-"""
-    load_model_entry(model_dir::AbstractString) -> ModelEntry
+# Backwards-compatible alias
+discover_models(repo_root::AbstractString) = discover_problems(repo_root)
 
-Load `meta.json`, `data.json`, and `model.jl` into an isolated module and construct
-the Wren `Model`.
-"""
-function load_model_entry(model_dir::AbstractString)
-    meta_path = joinpath(model_dir, "meta.json")
-    data_path = joinpath(model_dir, "data.json")
-    code_path = joinpath(model_dir, "model.jl")
+function _call_build_model(mod::Module, data::AbstractDict, config::AbstractDict)
+    Base.invokelatest(isdefined, mod, :build_model) || error("model.jl must define `build_model`")
+    build_fn = Base.invokelatest(getfield, mod, :build_model)
+    if Base.invokelatest(hasmethod, build_fn, Tuple{AbstractDict,AbstractDict})
+        return Base.invokelatest(build_fn, data, config)
+    else
+        return Base.invokelatest(build_fn, data)
+    end
+end
 
-    isfile(meta_path) || error("Missing meta.json in $model_dir")
-    isfile(data_path) || error("Missing data.json in $model_dir")
-    isfile(code_path) || error("Missing model.jl in $model_dir")
+function _call_reference_logjoint(mod::Module, params, data::AbstractDict, config::AbstractDict)
+    ref_fn = Base.invokelatest(getfield, mod, :reference_logjoint)
+    if Base.invokelatest(hasmethod, ref_fn, Tuple{Any,AbstractDict,AbstractDict})
+        return Base.invokelatest(ref_fn, params, data, config)
+    else
+        return Base.invokelatest(ref_fn, params, data)
+    end
+end
 
-    meta = JSON.parsefile(meta_path; dicttype=Dict{String,Any})
-    data = JSON.parsefile(data_path; dicttype=Dict{String,Any})
-    id = basename(normpath(model_dir))
-
-    # Load model.jl into a fresh isolated module (with `eval` defined, as required by `@wren`).
-    mod_sym = gensym(Symbol("Model_", replace(id, r"[^A-Za-z0-9_]" => "_")))
+function _load_isolated_module(code_path::AbstractString, tag::AbstractString)
+    mod_sym = gensym(Symbol("Model_", replace(tag, r"[^A-Za-z0-9_]" => "_")))
     mod = Core.eval(DensityPile, :(module $(mod_sym) end))
     Base.include(mod, code_path)
-    Base.invokelatest(isdefined, mod, :build_model) || error("$code_path must define `build_model(data)`")
+    return mod
+end
 
-    build_fn = Base.invokelatest(getfield, mod, :build_model)
-    model = Base.invokelatest(build_fn, data)
-    model isa Model || error("`build_model(data)` in $code_path must return a `WrenCore.Model`")
+"""
+    load_problem_entries(problem_dir::AbstractString) -> Vector{ModelEntry}
 
-    return ModelEntry(id, model_dir, meta, data, mod, model)
+Load a problem directory (either single-variant flat layout or multi-variant
+`variants/` layout) into one `ModelEntry` per variant preset.
+"""
+function load_problem_entries(problem_dir::AbstractString)
+    meta_path = joinpath(problem_dir, "meta.json")
+    data_path = joinpath(problem_dir, "data.json")
+    isfile(meta_path) || error("Missing meta.json in $problem_dir")
+    isfile(data_path) || error("Missing data.json in $problem_dir")
+
+    problem_meta = JSON.parsefile(meta_path; dicttype=Dict{String,Any})
+    data = JSON.parsefile(data_path; dicttype=Dict{String,Any})
+    problem_id = basename(normpath(problem_dir))
+
+    variants_spec = get(problem_meta, "variants", nothing)
+
+    # Flat single-variant problem
+    if variants_spec === nothing
+        code_path = joinpath(problem_dir, "model.jl")
+        isfile(code_path) || error("Missing model.jl in $problem_dir")
+        mod = _load_isolated_module(code_path, problem_id)
+        cfg = Dict{String,Any}()
+        model = _call_build_model(mod, data, cfg)
+        model isa Model || error("`build_model` in $code_path must return a `WrenCore.Model`")
+        suites = String.(get(problem_meta, "suites", ["core"]))
+        return ModelEntry[
+            ModelEntry(
+                problem_id,
+                problem_id,
+                "default",
+                "Default",
+                "canonical",
+                nothing,
+                suites,
+                problem_dir,
+                problem_dir,
+                problem_meta,
+                problem_meta,
+                cfg,
+                data,
+                mod,
+                model,
+            ),
+        ]
+    end
+
+    # Multi-variant problem (share module load across presets pointing to the same variant_dir!)
+    entries = ModelEntry[]
+    loaded_mods = Dict{String,Module}()
+
+    for v in variants_spec
+        vid = String(v["id"])
+        vlabel = String(get(v, "label", vid))
+        vdir_rel = String(get(v, "variant_dir", vid))
+        vdir = joinpath(problem_dir, "variants", vdir_rel)
+        code_path = joinpath(vdir, "model.jl")
+        isfile(code_path) || error("Missing variant model.jl: $code_path")
+
+        mod = get!(loaded_mods, vdir) do
+            _load_isolated_module(code_path, "$(problem_id)_$(vdir_rel)")
+        end
+
+        cfg = Dict{String,Any}(String(k) => val for (k, val) in get(v, "config", Dict{String,Any}()))
+        model = _call_build_model(mod, data, cfg)
+        model isa Model || error("`build_model` in $code_path must return a `WrenCore.Model`")
+
+        # Merge problem metadata with variant overrides
+        merged = deepcopy(problem_meta)
+        for override_key in ("description", "pathologies", "differentiable", "tier", "support", "verification", "has_observations")
+            if haskey(v, override_key)
+                merged[override_key] = v[override_key]
+            end
+        end
+        merged["variant_id"] = vid
+        merged["variant_label"] = vlabel
+
+        relation = String(get(v, "relation", "canonical"))
+        ref_var = get(v, "reference_variant", nothing)
+        ref_var_str = ref_var === nothing ? nothing : String(ref_var)
+        suites = String.(get(v, "suites", ["core"]))
+
+        push!(
+            entries,
+            ModelEntry(
+                "$(problem_id)/$(vid)",
+                problem_id,
+                vid,
+                vlabel,
+                relation,
+                ref_var_str,
+                suites,
+                problem_dir,
+                vdir,
+                merged,
+                problem_meta,
+                cfg,
+                data,
+                mod,
+                model,
+            ),
+        )
+    end
+    return entries
+end
+
+# Backwards-compatible single-entry loader (returns first entry of a problem)
+function load_model_entry(problem_dir::AbstractString)
+    entries = load_problem_entries(problem_dir)
+    return entries[1]
 end
 
 function _central_fd_grad(f, x::AbstractVector{Float64}; eps::Float64=1e-6)
@@ -113,8 +251,8 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
             ok = false
         end
     end
-    if get(entry.meta, "id", "") != entry.id
-        push!(msgs, "meta.json id=$(repr(get(entry.meta, "id", nothing))) does not match directory name $(repr(entry.id))")
+    if get(entry.problem_meta, "id", "") != entry.problem_id
+        push!(msgs, "meta.json id=$(repr(get(entry.problem_meta, "id", nothing))) does not match directory name $(repr(entry.problem_id))")
         ok = false
     end
     tier = get(entry.meta, "tier", nothing)
@@ -127,6 +265,14 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
         push!(msgs, "meta.json support=$(repr(support)) must be in $VALID_SUPPORTS")
         ok = false
     end
+    if !(entry.relation in VALID_RELATIONS)
+        push!(msgs, "variant relation=$(repr(entry.relation)) must be in $VALID_RELATIONS")
+        ok = false
+    end
+    if isempty(entry.suites)
+        push!(msgs, "variant $(entry.id) must declare at least one suite (e.g. \"core\" or \"ablation:...\")")
+        ok = false
+    end
     sources = get(entry.meta, "sources", Any[])
     if !(sources isa AbstractVector) || isempty(sources)
         push!(msgs, "meta.json must include at least one entry in `sources`")
@@ -136,11 +282,18 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
 end
 
 """
-    verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2026) -> VerificationReport
+    verify_model(entry::ModelEntry; siblings=Dict(), check_dag_drift=true, seed=2026) -> VerificationReport
 
-Run all anti-slop verification checks on a loaded `ModelEntry`.
+Run all anti-slop verification checks on a loaded `ModelEntry`, including exact
+pushforward change-of-variables equivalence against `entry.reference_variant` when
+`relation == "exact_reparameterization"`.
 """
-function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2026)
+function verify_model(
+    entry::ModelEntry;
+    siblings::AbstractDict{String,ModelEntry}=Dict{String,ModelEntry}(),
+    check_dag_drift::Bool=true,
+    seed::Int=2026,
+)
     checks = Pair{String,Bool}[]
     msgs = String[]
 
@@ -150,8 +303,9 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
 
     # 2. Prior simulation + OriginalSpace logjoint self-consistency
     rng = Xoshiro(seed)
-    n_pts = Int(get(get(entry.meta, "verification", Dict()), "n_test_points", 5))
-    tol = Float64(get(get(entry.meta, "verification", Dict()), "logdensity_tol", 1e-8))
+    ver_cfg = get(entry.meta, "verification", Dict())
+    n_pts = Int(get(ver_cfg, "n_test_points", 5))
+    tol = Float64(get(ver_cfg, "logdensity_tol", 1e-8))
     samples = Any[]
     wren_lps = Float64[]
     prior_ok = true
@@ -174,11 +328,10 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
 
     # 3. Constrained-scale (pre-bijector, no Jacobian) reference parity via Δlog p
     if Base.invokelatest(isdefined, entry.mod, :reference_logjoint)
-        ref_fn = Base.invokelatest(getfield, entry.mod, :reference_logjoint)
         ref_lps = Float64[]
         ref_ok = true
         for (k, p) in enumerate(samples)
-            rlp = Base.invokelatest(ref_fn, p, entry.data)
+            rlp = _call_reference_logjoint(entry.mod, p, entry.data, entry.config)
             if !isfinite(rlp)
                 push!(msgs, "Reference logjoint returned non-finite value on draw $k: $rlp")
                 ref_ok = false
@@ -201,8 +354,36 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
         end
         push!(checks, "constrained_reference_parity" => ref_ok)
     else
-        push!(msgs, "No `reference_logjoint(params, data)` defined; skipped parity check")
+        push!(msgs, "No `reference_logjoint` defined; skipped parity check")
         push!(checks, "constrained_reference_parity" => false)
+    end
+
+    # 3b. Exact pushforward equivalence for `exact_reparameterization` variants
+    if entry.relation == "exact_reparameterization" && entry.reference_variant !== nothing
+        pf_ok = true
+        ref_entry = get(siblings, entry.reference_variant, nothing)
+        if ref_entry === nothing
+            push!(msgs, "reference_variant='$(entry.reference_variant)' not found among problem variants")
+            pf_ok = false
+        elseif !Base.invokelatest(isdefined, entry.mod, :pushforward_to_reference)
+            push!(msgs, "exact_reparameterization variant must define `pushforward_to_reference(params, data, config)`")
+            pf_ok = false
+        else
+            pf_fn = Base.invokelatest(getfield, entry.mod, :pushforward_to_reference)
+            max_pf_err = 0.0
+            for (k, p) in enumerate(samples)
+                ref_p, ladj = Base.invokelatest(pf_fn, p, entry.data, entry.config)
+                lp_ref = logjoint(ref_entry.model, ref_p)
+                err = abs(wren_lps[k] - (lp_ref + ladj))
+                max_pf_err = max(max_pf_err, err)
+                if !isfinite(err) || err > tol
+                    push!(msgs, "Pushforward mismatch vs '$(entry.reference_variant)' at draw $k: lp_var=$(wren_lps[k]) vs lp_ref+ladj=$(lp_ref + ladj) (|err|=$err)")
+                    pf_ok = false
+                end
+            end
+            push!(msgs, "exact pushforward vs '$(entry.reference_variant)' max|err| = $(round(max_pf_err; sigdigits=3))")
+        end
+        push!(checks, "exact_pushforward_equivalence" => pf_ok)
     end
 
     # 4. AD gradient consistency (UnconstrainedSpace + OriginalSpace) vs central finite differences
@@ -210,7 +391,6 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
     if Bool(get(entry.meta, "differentiable", false))
         ad_ok = true
         try
-            # Unconstrained space (bijector + log-Jacobian)
             vm_u = VecModel(entry.model, AutoForwardDiff(); latent_source=FromValues(samples[1]))
             dim = vm_u.dimension
             x_u = Float64.(vm_u.sample)
@@ -225,7 +405,6 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
                 ad_ok = false
             end
 
-            # Constrained space (pre-bijector, no Jacobian)
             vm_c = VecModel(
                 entry.model,
                 AutoForwardDiff();
@@ -251,7 +430,7 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
         push!(checks, "ad_gradient_fd_check" => ad_ok)
     end
 
-    # 5. Companion DAG extraction + optional drift check
+    # 5. Companion DAG extraction, drift check, and Bishop layout IR equivalence proof
     dag_ok = true
     try
         dag = extract_dag(entry.model)
@@ -263,26 +442,25 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
             dag_ok = false
         end
         if check_dag_drift
-            dag_json_path = joinpath(entry.dir, "dag.json")
-            dag_mmd_path = joinpath(entry.dir, "dag.mmd")
+            dag_json_path = joinpath(entry.variant_dir, "dag.json")
+            dag_mmd_path = joinpath(entry.variant_dir, "dag.mmd")
             expected_json = JSON.json(dag_to_dict(dag), 2) * "\n"
             expected_mmd = dag_to_mermaid(dag)
             if !isfile(dag_json_path) || !isfile(dag_mmd_path)
-                push!(msgs, "Missing companion dag.json or dag.mmd (run scripts/build_dags.jl)")
+                push!(msgs, "Missing companion dag.json or dag.mmd in $(entry.variant_dir) (run scripts/build_dags.jl)")
                 dag_ok = false
             else
                 if JSON.parsefile(dag_json_path) != JSON.parse(expected_json)
-                    push!(msgs, "dag.json is out of sync with Wren IR (run scripts/build_dags.jl)")
+                    push!(msgs, "dag.json in $(entry.variant_dir) is out of sync with Wren IR")
                     dag_ok = false
                 end
                 if read(dag_mmd_path, String) != expected_mmd
-                    push!(msgs, "dag.mmd is out of sync with Wren IR (run scripts/build_dags.jl)")
+                    push!(msgs, "dag.mmd in $(entry.variant_dir) is out of sync with Wren IR")
                     dag_ok = false
                 end
             end
         end
-        # Optional Bishop-style presentation layout equivalence proof
-        layout_path = joinpath(entry.dir, "dag_layout.json")
+        layout_path = joinpath(entry.variant_dir, "dag_layout.json")
         if isfile(layout_path)
             layout = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
             layout_ok, layout_msgs = verify_dag_layout(dag, layout)
@@ -296,15 +474,18 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
     push!(checks, "companion_dag" => dag_ok)
 
     passed = all(last, checks)
-    return VerificationReport(entry.id, passed, dim, checks, msgs)
+    return VerificationReport(entry.id, entry.problem_id, entry.variant_id, entry.suites, passed, dim, checks, msgs)
 end
 
 function verify_all(repo_root::AbstractString; check_dag_drift::Bool=true, seed::Int=2026)
-    dirs = discover_models(repo_root)
+    pdirs = discover_problems(repo_root)
     reports = VerificationReport[]
-    for d in dirs
-        entry = load_model_entry(d)
-        push!(reports, Base.invokelatest(verify_model, entry; check_dag_drift, seed))
+    for d in pdirs
+        entries = load_problem_entries(d)
+        siblings = Dict(e.variant_id => e for e in entries)
+        for e in entries
+            push!(reports, Base.invokelatest(verify_model, e; siblings, check_dag_drift, seed))
+        end
     end
     return reports
 end

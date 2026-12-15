@@ -18,28 +18,75 @@
         <span class="brand-dot"></span>
         <span>massive-pile-of-densities</span>
       </a>
-      <span class="pill pill-muted" id="wren-badge">Wren.jl</span>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="#/" class="nav-tab active" data-nav="gallery">Gallery</a>
+        <a href="#/usage" class="nav-tab" data-nav="usage">Usage</a>
+        <a href="#/info" class="nav-tab" data-nav="info">Info</a>
+      </nav>
     </div>
     <div class="topbar-right">
-      <select id="model-jump" class="model-jump hidden" aria-label="Jump to model"></select>
+      <select id="model-jump" class="model-jump hidden" aria-label="Jump to problem"></select>
+      <span class="pill pill-muted" id="wren-badge">Wren.jl</span>
       <a id="repo-link" class="top-link" href="https://github.com/JasonPekos/massive-pile-of-densities" target="_blank" rel="noopener">GitHub ↗</a>
     </div>
   </header>
 
   <main id="app-root">
-    <!-- Gallery View -->
+    <!-- Gallery View (clean: straight into filter + cards) -->
     <section id="gallery-view" class="gallery-view">
-      <div class="gallery-hero">
-        <h1>Bayesian Posterior Gallery</h1>
-        <p class="subtitle">
-          Hard, diverse Bayesian targets in <strong>Wren.jl</strong> — verified on the constrained scale (pre-bijector, no Jacobian), paired with IR-extracted plated DAGs and multi-sampler benchmarks.
-        </p>
-        <div class="filter-bar">
-          <input type="search" id="search-input" class="search-input" placeholder="Filter by name, domain, or pathology (e.g. multimodal, bridge, astronomy)..." />
-          <div id="filter-chips" class="filter-chips"></div>
-        </div>
+      <div class="filter-bar">
+        <input type="search" id="search-input" class="search-input" placeholder="Filter by name, domain, variant, or pathology..." />
+        <div id="filter-chips" class="filter-chips"></div>
       </div>
       <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <!-- Usage View -->
+    <section id="usage-view" class="doc-view hidden">
+      <h1>Usage &amp; Contributing</h1>
+      <p class="doc-lead">How to run verification locally, benchmark samplers, or propose new models and samplers.</p>
+
+      <div class="doc-card">
+        <h2>Running Verification &amp; Benchmarks Locally</h2>
+        <pre><code class="language-bash"># 1. Run the full anti-slop CI suite (constrained parity, pushforward equivalence, AD, DAGs)
+julia --project=. scripts/verify_all.jl
+
+# 2. Regenerate Wren IR companion DAGs (dag.json + dag.mmd)
+julia --project=. scripts/build_dags.jl
+
+# 3. Rebuild this gallery site (reuses cached benchmarks.json by default)
+julia --project=. scripts/build_site.jl
+
+# 4. Re-run 4-sampler smoke benchmarks and rebuild
+julia --project=. scripts/build_site.jl --bench</code></pre>
+      </div>
+
+      <div class="doc-card">
+        <h2>Submitting New Models or Samplers</h2>
+        <ul>
+          <li><strong>Request a model or sampler:</strong> Open a GitHub issue with the paper/reference, target domain, and why it stresses inference (e.g., multimodal barriers, stiff dynamics, non-Euclidean geometry, or matrix decomposition effects).</li>
+          <li><strong>Contribute a model PR:</strong> Add <code>models/&lt;id&gt;/</code> with <code>model.jl</code> (<code>@wren</code> + <code>build_model</code> + independent constrained <code>reference_logjoint</code>), <code>data.json</code>, and <code>meta.json</code>. Multi-variant problems use <code>variants/&lt;dir&gt;/</code> with optional <code>pushforward_to_reference</code> for exact reparameterizations.</li>
+          <li><strong>Keep benchmarks balanced:</strong> Core cross-sampler scores evaluate <code>suites: ["core"]</code>; decomposition, rotation, and reparameterization sweeps belong in <code>ablation:*</code> suites.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Info View -->
+    <section id="info-view" class="doc-view hidden">
+      <h1>About massive-pile-of-densities</h1>
+      <p class="doc-lead">
+        A benchmark library of hard, diverse Bayesian targets in <strong>Wren.jl</strong> designed to go far beyond smooth GLM suites and enable IR-level graph rewrites and exotic sampler testing.
+      </p>
+
+      <div class="doc-card">
+        <h2>Design Principles</h2>
+        <ul>
+          <li><strong>Constrained-scale parity (pre-bijector, no Jacobian):</strong> Models are verified against independent reference implementations via log-density differences Δlog p(θₖ, θ₀) in <code>OriginalSpace()</code>, avoiding coupling to any single PPL's bijector choices or normalizing constants.</li>
+          <li><strong>Exact pushforward proofs:</strong> Paired reparameterizations (centered ↔ non-centered funnels, function-space ↔ weight-space ↔ in-sample orthogonalized GPs) are proven equivalent in CI via change-of-variables log p_B(z) = log p_A(T(z)) + log|det J_T(z)|.</li>
+          <li><strong>IR-verified Pretty DAGs:</strong> Wren's intermediate representation (<code>model.stmts</code>) is the ground truth. Presentation-layer <code>dag_layout.json</code> files are checked in CI to preserve exact stochastic parent sets, plate membership, and node kinds.</li>
+          <li><strong>Problems vs. Variants vs. Suites:</strong> Each statistical problem gets one Gallery card with a variant switcher inside, while <code>core</code> vs. <code>ablation:*</code> suites prevent combinatorial families (GP decompositions, ODE formulations) from skewing aggregate sampler benchmarks.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 2x2 Model Inspector View -->
@@ -48,9 +95,9 @@
         <div class="detail-title-row">
           <a href="#/" class="back-btn">← Gallery</a>
           <h1 id="detail-title"></h1>
-          <div id="detail-badges" class="badge-row"></div>
+          <span id="detail-meta-quiet" class="detail-meta-quiet"></span>
         </div>
-        <p id="detail-desc" class="detail-desc"></p>
+        <div id="variant-switcher" class="variant-switcher hidden"></div>
       </div>
 
       <div class="quad-grid">
@@ -60,7 +107,7 @@
             <div class="quad-tabs" id="viz-tabs">
               <button class="tab-btn active" data-tab="domain">Data &amp; Draws</button>
               <button class="tab-btn" data-tab="slice">Geometry Slice</button>
-              <button class="tab-btn" data-tab="traces">LP Traces</button>
+              <button class="tab-btn" data-tab="traces">Traces (TODO)</button>
             </div>
             <div class="quad-controls" id="viz-controls"></div>
           </div>
@@ -87,10 +134,10 @@
           <div class="quad-foot" id="code-foot"></div>
         </article>
 
-        <!-- BOTTOM-LEFT: Sampler Comparison Dot-Strip + Similar Problems -->
+        <!-- BOTTOM-LEFT: Pure Sampler Comparison Dot-Strip -->
         <article class="quad-card" id="quad-bench">
           <div class="quad-head">
-            <div class="quad-title">Sampler Comparison &amp; Similar Problems</div>
+            <div class="quad-title">Sampler Comparison</div>
             <div class="quad-controls">
               <label class="toggle-label">
                 <input type="checkbox" id="log-scale-toggle" checked />
@@ -101,25 +148,15 @@
           <div class="quad-body bench-body">
             <div id="sampler-legend" class="sampler-legend"></div>
             <div id="dotplot-stage" class="dotplot-stage"></div>
-            <p id="bench-note" class="bench-note"></p>
-
-            <div class="sub-section">
-              <h3>Similar Problems</h3>
-              <div id="similar-list" class="similar-list"></div>
-            </div>
-
-            <div class="sub-section">
-              <h3>Scaling Knobs &amp; Sources</h3>
-              <div id="sources-list" class="sources-list"></div>
-            </div>
           </div>
+          <div class="quad-foot" id="bench-note"></div>
         </article>
 
-        <!-- BOTTOM-RIGHT: Companion Plated DAG -->
+        <!-- BOTTOM-RIGHT: Companion Pretty DAG -->
         <article class="quad-card" id="quad-dag">
           <div class="quad-head">
             <div class="quad-tabs" id="dag-tabs">
-              <button class="tab-btn active" data-tab="bishop">Bishop DAG</button>
+              <button class="tab-btn active" data-tab="bishop">Pretty DAG</button>
               <button class="tab-btn" data-tab="mermaid">Raw IR</button>
               <button class="tab-btn" data-tab="parents">Stochastic Parents</button>
             </div>
@@ -133,12 +170,28 @@
           <div class="quad-foot" id="dag-foot"></div>
         </article>
       </div>
+
+      <!-- Quiet Footnotes Band below the 2x2 Grid -->
+      <footer class="footnotes-band">
+        <div class="footnote-col">
+          <h3>Notes &amp; Tags</h3>
+          <p id="detail-desc" class="footnote-desc"></p>
+          <div id="detail-badges" class="badge-row"></div>
+        </div>
+        <div class="footnote-col">
+          <h3>Similar Problems</h3>
+          <div id="similar-list" class="similar-list"></div>
+        </div>
+        <div class="footnote-col">
+          <h3>Scaling Knobs &amp; Sources</h3>
+          <div id="sources-list" class="sources-list"></div>
+        </div>
+      </footer>
     </section>
   </main>
 
   <div id="tooltip" class="tooltip hidden"></div>
 
-  <!-- Embedded bundle for file:// local viewing; app.js falls back to fetch('data.json') -->
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>

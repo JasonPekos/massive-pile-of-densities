@@ -250,7 +250,7 @@ function _walk_expr!(b::_DAGBuilder, ex, plate_id::Union{Nothing,String})
         for sub in ex.args
             _walk_stmt!(b, sub, plate_id)
         end
-    elseif ex.head === :(=)
+    elseif ex.head === :(=) || ex.head === :(+=) || ex.head === :(-=) || ex.head === :(*=) || ex.head === :(/=)
         lhs, rhs = ex.args[1], ex.args[2]
         rhs_syms = _used_symbols(rhs)
         lhs_syms = _lhs_symbols(lhs)

@@ -1,0 +1,57 @@
+{
+  "style": "bishop",
+  "width": 560,
+  "height": 345,
+  "plates": [
+    {
+      "id": "plate_z",
+      "ir_plate_id": "plate_1",
+      "label": "r = 1 … R",
+      "x": 428,
+      "y": 110,
+      "w": 112,
+      "h": 84
+    },
+    {
+      "id": "plate_obs",
+      "ir_plate_id": "plate_2",
+      "label": "i = 1 … N_obs",
+      "x": 165,
+      "y": 244,
+      "w": 230,
+      "h": 86
+    }
+  ],
+  "nodes": [
+    { "id": "alpha_trend", "ir_id": "alpha_trend", "label": "α", "sub": "1", "kind": "latent", "x": 58, "y": 52, "plate": null },
+    { "id": "ell_trend", "ir_id": "ell_trend", "label": "ℓ", "sub": "1", "kind": "latent", "x": 134, "y": 52, "plate": null },
+    { "id": "alpha_qp", "ir_id": "alpha_qp", "label": "α", "sub": "2", "kind": "latent", "x": 218, "y": 52, "plate": null },
+    { "id": "ell_per", "ir_id": "ell_per", "label": "ℓ", "sub": "per", "kind": "latent", "x": 294, "y": 52, "plate": null },
+    { "id": "ell_decay", "ir_id": "ell_decay", "label": "ℓ", "sub": "dec", "kind": "latent", "x": 370, "y": 52, "plate": null },
+    { "id": "intercept", "ir_id": "intercept", "label": "μ", "sub": "0", "kind": "latent", "x": 476, "y": 52, "plate": null },
+
+    { "id": "t_all", "ir_id": "t_all", "label": "t", "sub": "1:T", "kind": "constant", "x": 86, "y": 152, "plate": null },
+    { "id": "Phi", "ir_id": "Phi", "label": "Φ", "sub": "", "kind": "deterministic", "x": 182, "y": 152, "plate": null },
+    { "id": "f", "ir_id": "f", "label": "f", "sub": "1:T", "kind": "deterministic", "x": 286, "y": 152, "plate": null },
+    { "id": "z", "ir_id": "z", "label": "z", "sub": "r", "kind": "latent", "x": 480, "y": 148, "plate": "plate_z" },
+
+    { "id": "obs_y_obs", "ir_id": "obs_y_obs", "label": "y", "sub": "i", "kind": "observed", "x": 286, "y": 284, "plate": "plate_obs" },
+    { "id": "sigma", "ir_id": "sigma", "label": "σ", "sub": "", "kind": "latent", "x": 480, "y": 284, "plate": null }
+  ],
+  "edges": [
+    { "from": "alpha_trend", "to": "Phi" },
+    { "from": "ell_trend", "to": "Phi" },
+    { "from": "alpha_qp", "to": "Phi" },
+    { "from": "ell_per", "to": "Phi" },
+    { "from": "ell_decay", "to": "Phi" },
+    { "from": "t_all", "to": "Phi" },
+    { "from": "Phi", "to": "f" },
+    { "from": "z", "to": "f" },
+    { "from": "intercept", "to": "f" },
+    { "from": "f", "to": "obs_y_obs" },
+    { "from": "sigma", "to": "obs_y_obs" }
+  ],
+  "annotations": [
+    { "x": 276, "y": 18, "text": "Weight-space GP: z ~ N(0, I), f = μ₀ + Φ·z (shared IR across decomps & rotations)" }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "style": "bishop",
+  "width": 460,
+  "height": 290,
+  "plates": [
+    {
+      "id": "plate_d",
+      "ir_plate_id": "plate_1",
+      "label": "i = 1 … D",
+      "x": 235,
+      "y": 40,
+      "w": 175,
+      "h": 92
+    }
+  ],
+  "nodes": [
+    { "id": "v_sd", "ir_id": "v_sd", "label": "σ", "sub": "v", "kind": "constant", "x": 62, "y": 86, "plate": null },
+    { "id": "v", "ir_id": "v", "label": "v", "sub": "", "kind": "latent", "x": 146, "y": 86, "plate": null },
+    { "id": "z", "ir_id": "z", "label": "z", "sub": "i", "kind": "latent", "x": 318, "y": 86, "plate": "plate_d" },
+    { "id": "x", "ir_id": "x", "label": "x", "sub": "i", "kind": "deterministic", "x": 232, "y": 212, "plate": null }
+  ],
+  "edges": [
+    { "from": "v_sd", "to": "v" },
+    { "from": "v", "to": "x" },
+    { "from": "z", "to": "x" }
+  ],
+  "annotations": [
+    { "x": 230, "y": 268, "text": "Non-centered: v ⊥ zᵢ, xᵢ = exp(v/2)·zᵢ (exact pushforward)" }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env julia
-# Run the anti-slop verification suite across all models in the repository.
+# Run the anti-slop verification suite across all problems and variants.
 
 push!(LOAD_PATH, joinpath(@__DIR__, "..", "src"))
 
@@ -15,7 +15,8 @@ function main()
     all_passed = true
     for r in reports
         status = r.passed ? "PASS" : "FAIL"
-        println("[$status] $(r.id) (dim=$(r.dimension))")
+        suites_str = join(r.suites, ", ")
+        println("[$status] $(r.id) (dim=$(r.dimension), suites=[$suites_str])")
         for (name, ok) in r.checks
             mark = ok ? "✓" : "✗"
             println("    $mark $name")
@@ -30,7 +31,9 @@ function main()
         println("\nVerification FAILED.")
         exit(1)
     end
-    println("\nAll $(length(reports)) models verified cleanly.")
+    n_probs = length(unique(r.problem_id for r in reports))
+    n_core = count(r -> "core" in r.suites, reports)
+    println("\nAll $(length(reports)) model variants across $(n_probs) problems verified cleanly ($n_core in core suite).")
 end
 
 main()

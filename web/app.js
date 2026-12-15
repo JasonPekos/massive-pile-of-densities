@@ -60,9 +60,10 @@ function diverging(t) {
 
 const state = {
   bundle: null,
-  activeFilter: "all",
+  activeSuite: "all",
   searchQuery: "",
-  currentModel: null,
+  currentProblem: null,
+  currentVariant: null,
   vizTab: "domain",
   showPrior: true,
   codeTab: "wren",
@@ -371,6 +372,13 @@ function renderGPDecompPlot(viz, { showPrior = true, compact = false } = {}) {
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   svg += `<rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" fill="#fafbfd" stroke="#e2e8f0"/>`;
 
+  // Forecast split line (if present)
+  if (viz.t_split !== undefined && viz.t_split !== null) {
+    const sxSplit = sx(viz.t_split).toFixed(1);
+    svg += `<rect x="${sxSplit}" y="${pad.t}" width="${(W - pad.r - Number(sxSplit)).toFixed(1)}" height="${H - pad.t - pad.b}" fill="#fef3c7" fill-opacity="0.32"/>`;
+    svg += `<line x1="${sxSplit}" y1="${pad.t}" x2="${sxSplit}" y2="${H - pad.b}" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.2"/>`;
+  }
+
   // Observed points
   for (let i = 0; i < viz.t.length; i++) {
     svg += `<circle cx="${sx(viz.t[i]).toFixed(1)}" cy="${sy(viz.y[i]).toFixed(1)}" r="${compact ? 1.6 : 2.5}" fill="#64748b" fill-opacity="0.55"/>`;
@@ -389,8 +397,60 @@ function renderGPDecompPlot(viz, { showPrior = true, compact = false } = {}) {
       <line x1="130" y1="-3" x2="144" y2="-3" stroke="#d97706" stroke-width="2.1"/><text x="148" y="0">trend f₁</text>
       ${showPrior ? `<line x1="215" y1="-3" x2="229" y2="-3" stroke="#059669" stroke-dasharray="4 2" stroke-width="1.6"/><text x="233" y="0">quasi-periodic f₂</text>` : ""}
     </g>`;
-    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">Time (years)</text>`;
+    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">Time (years; shaded = out-of-sample forecast)</text>`;
     svg += `<text x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">Standardized births</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderGPLatentDrawsPlot(viz, { compact = false } = {}) {
+  const W = compact ? 320 : 620;
+  const H = compact ? 140 : 310;
+  const pad = compact
+    ? { l: 24, r: 10, t: 10, b: 16 }
+    : { l: 48, r: 18, t: 22, b: 36 };
+
+  const xs = viz.t_all;
+  const allY = [...viz.y_obs, ...(viz.f_median || [])];
+  for (const d of viz.f_draws || []) allY.push(...d);
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const yMin = Math.min(...allY) - 0.25, yMax = Math.max(...allY) + 0.25;
+  const sx = (x) => pad.l + ((x - xMin) / (xMax - xMin || 1)) * (W - pad.l - pad.r);
+  const sy = (y) => H - pad.b - ((y - yMin) / (yMax - yMin || 1)) * (H - pad.t - pad.b);
+  const poly = (ys) => ys.map((y, i) => `${sx(xs[i]).toFixed(1)},${sy(y).toFixed(1)}`).join(" ");
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" fill="#fafbfd" stroke="#e2e8f0"/>`;
+
+  // Shaded forecast region
+  if (viz.t_split !== undefined && viz.t_split !== null) {
+    const sxSplit = sx(viz.t_split).toFixed(1);
+    svg += `<rect x="${sxSplit}" y="${pad.t}" width="${(W - pad.r - Number(sxSplit)).toFixed(1)}" height="${H - pad.t - pad.b}" fill="#fef3c7" fill-opacity="0.38"/>`;
+    svg += `<line x1="${sxSplit}" y1="${pad.t}" x2="${sxSplit}" y2="${H - pad.b}" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.3"/>`;
+  }
+
+  // Posterior latent trajectories (in-sample + forecast fan!)
+  for (const d of viz.f_draws || []) {
+    svg += `<polyline fill="none" stroke="#2563eb" stroke-opacity="0.28" stroke-width="1.5" points="${poly(d)}"/>`;
+  }
+  if (viz.f_median && viz.f_median.length) {
+    svg += `<polyline fill="none" stroke="#1d4ed8" stroke-width="${compact ? 1.8 : 2.3}" points="${poly(viz.f_median)}"/>`;
+  }
+
+  // Observed points
+  for (let i = 0; i < viz.t_obs.length; i++) {
+    svg += `<circle cx="${sx(viz.t_obs[i]).toFixed(1)}" cy="${sy(viz.y_obs[i]).toFixed(1)}" r="${compact ? 1.8 : 2.8}" fill="#dc2626" stroke="#fff" stroke-width="0.6"/>`;
+  }
+
+  if (!compact) {
+    svg += `<g transform="translate(${pad.l + 8}, 14)" font-family="var(--mono)" font-size="10" fill="#334155">
+      <line x1="0" y1="-3" x2="14" y2="-3" stroke="#1d4ed8" stroke-width="2.2"/><text x="18" y="0">NUTS median f</text>
+      <line x1="115" y1="-3" x2="129" y2="-3" stroke="#2563eb" stroke-opacity="0.5" stroke-width="1.6"/><text x="133" y="0">latent draws</text>
+      <circle cx="225" cy="-3" r="3" fill="#dc2626"/><text x="233" y="0">y_obs</text>
+    </g>`;
+    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">Time (years; shaded = forecast block)</text>`;
+    svg += `<text x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">Latent GP f(t)</text>`;
   }
   svg += `</svg>`;
   return svg;
@@ -545,34 +605,47 @@ function renderSamplerDotPlot(benchmarks, logScale) {
   return svg;
 }
 
-// --- Gallery Rendering ---
+// --- Gallery Rendering (1 Card per Problem + Suite Filters) ---
+function renderThumb(viz) {
+  if (!viz) return "";
+  if (viz.kind === "rv_timeseries") return renderRVPlot(viz, { showPrior: false, compact: true });
+  if (viz.kind === "bridge_2d") return renderBridgePlot(viz, { showPrior: false, compact: true });
+  if (viz.kind === "gabor_2d") return renderGaborPanel(viz, { showPrior: false, compact: true });
+  if (viz.kind === "funnel_2d") return renderFunnelPlot(viz, { showPrior: false, compact: true });
+  if (viz.kind === "caterpillar") return renderCaterpillarPlot(viz, { compact: true });
+  if (viz.kind === "gp_decomp") return renderGPDecompPlot(viz, { showPrior: true, compact: true });
+  if (viz.kind === "gp_latent_draws") return renderGPLatentDrawsPlot(viz, { compact: true });
+  return "";
+}
+
 function renderGallery() {
-  const models = state.bundle.models;
-  const domains = [...new Set(models.map((m) => m.meta.domain))];
+  const problems = state.bundle.problems;
+  const suites = [...new Set(problems.flatMap((p) => p.suites || ["core"]))].sort();
   const chipsEl = document.getElementById("filter-chips");
-  chipsEl.innerHTML = ["all", ...domains]
+  chipsEl.innerHTML = ["all", ...suites]
     .map(
-      (d) =>
-        `<button class="chip ${state.activeFilter === d ? "active" : ""}" data-domain="${esc(d)}">${esc(d)}</button>`
+      (s) =>
+        `<button class="chip ${state.activeSuite === s ? "active" : ""}" data-suite="${esc(s)}">${esc(s)}</button>`
     )
     .join("");
   chipsEl.querySelectorAll(".chip").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.activeFilter = btn.dataset.domain;
+      state.activeSuite = btn.dataset.suite;
       renderGallery();
     });
   });
 
   const q = state.searchQuery.trim().toLowerCase();
-  const filtered = models.filter((m) => {
-    if (state.activeFilter !== "all" && m.meta.domain !== state.activeFilter) return false;
+  const filtered = problems.filter((p) => {
+    if (state.activeSuite !== "all" && !(p.suites || []).includes(state.activeSuite)) return false;
     if (!q) return true;
     const hay = [
-      m.id,
-      m.meta.name,
-      m.meta.domain,
-      m.meta.description,
-      ...(m.meta.pathologies || []),
+      p.id,
+      p.meta.name,
+      p.meta.domain,
+      p.meta.description,
+      ...(p.meta.pathologies || []),
+      ...(p.variants || []).map((v) => `${v.id} ${v.label} ${(v.pathologies || []).join(" ")}`),
     ]
       .join(" ")
       .toLowerCase();
@@ -581,31 +654,31 @@ function renderGallery() {
 
   const grid = document.getElementById("gallery-grid");
   grid.innerHTML = filtered
-    .map((m) => {
-      let thumb = "";
-      if (m.viz?.kind === "rv_timeseries") thumb = renderRVPlot(m.viz, { showPrior: false, compact: true });
-      else if (m.viz?.kind === "bridge_2d") thumb = renderBridgePlot(m.viz, { showPrior: false, compact: true });
-      else if (m.viz?.kind === "gabor_2d") thumb = renderGaborPanel(m.viz, { showPrior: false, compact: true });
-      else if (m.viz?.kind === "funnel_2d") thumb = renderFunnelPlot(m.viz, { showPrior: false, compact: true });
-      else if (m.viz?.kind === "caterpillar") thumb = renderCaterpillarPlot(m.viz, { compact: true });
-      else if (m.viz?.kind === "gp_decomp") thumb = renderGPDecompPlot(m.viz, { showPrior: true, compact: true });
-
-      const paths = (m.meta.pathologies || [])
+    .map((p) => {
+      const defVar = p.variants[0];
+      const thumb = renderThumb(defVar.viz);
+      const dims = [...new Set(p.variants.map((v) => v.dimension))];
+      const dimLabel = dims.length === 1 ? `D=${dims[0]}` : `D=${Math.min(...dims)}..${Math.max(...dims)}`;
+      const varBadge = p.variants.length > 1
+        ? `<span class="pill pill-muted">${p.variants.length} variants</span>`
+        : "";
+      const paths = (p.meta.pathologies || [])
         .slice(0, 3)
-        .map((p) => `<span class="pill pill-path">${esc(p)}</span>`)
+        .map((pt) => `<span class="pill pill-path">${esc(pt)}</span>`)
         .join("");
 
-      return `<div class="model-card" data-id="${esc(m.id)}">
+      return `<div class="model-card" data-id="${esc(p.id)}">
         <div class="card-thumb">${thumb}</div>
         <div class="card-content">
           <div class="badge-row">
-            <span class="pill pill-domain">${esc(m.meta.domain)}</span>
-            <span class="pill pill-tier">tier ${esc(m.meta.tier)}</span>
-            <span class="pill pill-dim">D=${esc(m.dimension)}</span>
+            <span class="pill pill-domain">${esc(p.meta.domain)}</span>
+            <span class="pill pill-tier">tier ${esc(p.meta.tier)}</span>
+            <span class="pill pill-dim">${esc(dimLabel)}</span>
+            ${varBadge}
           </div>
-          <h2 class="card-title">${esc(m.meta.name)}</h2>
-          <div class="card-id">${esc(m.id)}</div>
-          <p class="card-desc">${esc(m.meta.description || "")}</p>
+          <h2 class="card-title">${esc(p.meta.name)}</h2>
+          <div class="card-id">${esc(p.id)}</div>
+          <p class="card-desc">${esc(p.meta.description || "")}</p>
           <div class="badge-row">${paths}</div>
         </div>
       </div>`;
@@ -620,7 +693,7 @@ function renderGallery() {
 }
 
 // --- 2x2 Detail Inspector Rendering ---
-function renderVizQuadrant(m) {
+function renderVizQuadrant(v) {
   const stage = document.getElementById("viz-stage");
   const cap = document.getElementById("viz-caption");
   const ctrls = document.getElementById("viz-controls");
@@ -630,46 +703,53 @@ function renderVizQuadrant(m) {
   });
 
   if (state.vizTab === "domain") {
-    ctrls.innerHTML = `<label class="toggle-label"><input type="checkbox" id="prior-toggle" ${state.showPrior ? "checked" : ""}/><span>show prior</span></label>`;
+    ctrls.innerHTML = `<label class="toggle-label"><input type="checkbox" id="prior-toggle" ${state.showPrior ? "checked" : ""}/><span>show overlay</span></label>`;
     document.getElementById("prior-toggle").addEventListener("change", (e) => {
       state.showPrior = e.target.checked;
-      renderVizQuadrant(m);
+      renderVizQuadrant(v);
     });
-    if (m.viz?.kind === "rv_timeseries") {
-      stage.innerHTML = renderRVPlot(m.viz, { showPrior: state.showPrior });
+    if (v.viz?.kind === "rv_timeseries") {
+      stage.innerHTML = renderRVPlot(v.viz, { showPrior: state.showPrior });
       cap.textContent = "Observed RV epochs (±σ), true Keplerian orbit, real Wren.nuts posterior draws, and prior predictive draws.";
-    } else if (m.viz?.kind === "bridge_2d") {
-      stage.innerHTML = renderBridgePlot(m.viz, { showPrior: state.showPrior });
+    } else if (v.viz?.kind === "bridge_2d") {
+      stage.innerHTML = renderBridgePlot(v.viz, { showPrior: state.showPrior });
       cap.textContent = "Potential V(x,y) with central repulsive obstacle, NUTS conditioned bridges (gold), and unconditioned Euler-Maruyama prior paths (white dashed).";
-    } else if (m.viz?.kind === "gabor_2d") {
-      stage.innerHTML = renderGaborPanel(m.viz, { showPrior: state.showPrior });
+    } else if (v.viz?.kind === "gabor_2d") {
+      stage.innerHTML = renderGaborPanel(v.viz, { showPrior: state.showPrior });
       cap.textContent = "10×10 observed noisy Gabor texture vs. ground truth, Wren.nuts draws, and a prior predictive draw.";
-    } else if (m.viz?.kind === "funnel_2d") {
-      stage.innerHTML = renderFunnelPlot(m.viz, { showPrior: state.showPrior });
-      cap.textContent = "Exact 2D marginal density of Neal's funnel with centered Wren.nuts draws (gold) vs. exact i.i.d. target draws (white rings) — watch the neck below v = -3.";
-    } else if (m.viz?.kind === "caterpillar") {
+    } else if (v.viz?.kind === "funnel_2d") {
+      stage.innerHTML = renderFunnelPlot(v.viz, { showPrior: state.showPrior });
+      cap.textContent = "Exact 2D marginal density of Neal's funnel with Wren.nuts draws (gold) vs. exact i.i.d. target draws (white rings).";
+    } else if (v.viz?.kind === "caterpillar") {
       ctrls.innerHTML = "";
-      stage.innerHTML = renderCaterpillarPlot(m.viz);
-      cap.textContent = "Observed school effects (yⱼ ± σⱼ) vs. centered Wren.nuts posterior 80% credible intervals for θⱼ, illustrating partial pooling toward μ.";
-    } else if (m.viz?.kind === "gp_decomp") {
-      stage.innerHTML = renderGPDecompPlot(m.viz, { showPrior: state.showPrior });
-      cap.textContent = "Exact analytical GP posterior decomposition at NUTS median hyperparameters: total mean f₁+f₂ (blue), smooth trend f₁ (amber), and quasi-periodic yearly cycle f₂ (green).";
+      stage.innerHTML = renderCaterpillarPlot(v.viz);
+      cap.textContent = "Observed school effects (yⱼ ± σⱼ) vs. Wren.nuts posterior 80% credible intervals for θⱼ.";
+    } else if (v.viz?.kind === "gp_decomp") {
+      stage.innerHTML = renderGPDecompPlot(v.viz, { showPrior: state.showPrior });
+      cap.textContent = "Analytical GP posterior decomposition at NUTS median hyperparameters (shaded = out-of-sample forecast).";
+    } else if (v.viz?.kind === "gp_latent_draws") {
+      ctrls.innerHTML = "";
+      stage.innerHTML = renderGPLatentDrawsPlot(v.viz);
+      cap.textContent = "Sampled latent GP trajectories f(t) from Wren.nuts across both in-sample observations and out-of-sample forecast block.";
     } else {
-      stage.innerHTML = `<p class="bench-note">No bespoke visualization defined for this model.</p>`;
+      stage.innerHTML = `<p class="bench-note">No bespoke visualization defined for this variant.</p>`;
       cap.textContent = "";
     }
   } else if (state.vizTab === "slice") {
     ctrls.innerHTML = "";
-    stage.innerHTML = renderSlicePlot(m.viz?.slice);
-    cap.textContent = m.viz?.slice?.caption || "";
+    stage.innerHTML = renderSlicePlot(v.viz?.slice);
+    cap.textContent = v.viz?.slice?.caption || "";
   } else if (state.vizTab === "traces") {
     ctrls.innerHTML = "";
-    stage.innerHTML = renderTracesPlot(m.benchmarks);
-    cap.textContent = "Post-warmup unconstrained log-density trajectories from the smoke benchmark chains.";
+    stage.innerHTML = `<div class="todo-panel">
+      <strong>TODO · Verified Chain Diagnostics</strong>
+      Multi-chain trace plots, rank-normalized R̂, and divergence overlays are deferred until verified by a dedicated sampler-diagnostics task.
+    </div>`;
+    cap.textContent = "Placeholder — verified trace diagnostics coming soon.";
   }
 }
 
-function renderCodeQuadrant(m) {
+function renderCodeQuadrant(p, v) {
   document.querySelectorAll("#code-tabs .tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === state.codeTab);
   });
@@ -677,20 +757,21 @@ function renderCodeQuadrant(m) {
   const foot = document.getElementById("code-foot");
   const ghLink = document.getElementById("gh-code-link");
 
-  let src = m.code_wren;
+  let src = v.code_wren;
   let lang = "language-julia";
-  let fileRel = `models/${m.id}/model.jl`;
+  let fileRel = v.model_rel_path;
 
   if (state.codeTab === "full") {
-    src = m.code_full;
+    src = v.code_full;
     foot.textContent = `${fileRel} — includes independent Distributions.jl constrained reference_logjoint`;
   } else if (state.codeTab === "meta") {
-    src = m.meta_raw;
+    src = p.meta_raw;
     lang = "language-json";
-    fileRel = `models/${m.id}/meta.json`;
-    foot.textContent = `${fileRel} — taxonomy, scaling knobs, verification contract, and citations`;
+    fileRel = v.meta_rel_path;
+    foot.textContent = `${fileRel} — problem taxonomy, variant presets, scaling knobs, and citations`;
   } else {
-    foot.textContent = `@wren probabilistic program extracted from ${fileRel}`;
+    const cfgStr = v.config && Object.keys(v.config).length ? ` · config=${JSON.stringify(v.config)}` : "";
+    foot.textContent = `@wren IR from ${fileRel}${cfgStr}`;
   }
 
   ghLink.href = `${state.bundle.repo_url}/blob/main/${fileRel}`;
@@ -702,9 +783,9 @@ function renderCodeQuadrant(m) {
   }
 }
 
-function renderBenchQuadrant(m) {
+function renderBenchQuadrant(p, v) {
   const legendEl = document.getElementById("sampler-legend");
-  const samplers = m.benchmarks?.samplers || [];
+  const samplers = v.benchmarks?.samplers || [];
   legendEl.innerHTML = samplers
     .map((s, idx) => {
       const col = samplerColor(s.short_name, idx);
@@ -713,33 +794,31 @@ function renderBenchQuadrant(m) {
     .join("");
 
   const stage = document.getElementById("dotplot-stage");
-  stage.innerHTML = renderSamplerDotPlot(m.benchmarks, state.logScale);
+  stage.innerHTML = renderSamplerDotPlot(v.benchmarks, state.logScale);
   stage.querySelectorAll(".dot-point").forEach((el) => {
     el.addEventListener("mouseenter", (e) => showTooltip(e, el.dataset.tip));
     el.addEventListener("mousemove", (e) => showTooltip(e, el.dataset.tip));
     el.addEventListener("mouseleave", hideTooltip);
   });
 
-  document.getElementById("bench-note").textContent = m.benchmarks?.note || "";
+  document.getElementById("bench-note").textContent = v.benchmarks?.note || "";
 
-  // Similar problems
   const simEl = document.getElementById("similar-list");
-  simEl.innerHTML = (m.similar || [])
+  simEl.innerHTML = (p.similar || [])
     .map(
       (s) => `<a class="similar-item" href="#model/${esc(s.id)}">
         <span><strong>${esc(s.name)}</strong> <span class="card-id">(${esc(s.domain)})</span></span>
-        <span class="badge-row">${(s.shared_pathologies || []).slice(0, 2).map((p) => `<span class="pill pill-path">${esc(p)}</span>`).join("")}</span>
+        <span class="badge-row">${(s.shared_pathologies || []).slice(0, 2).map((pt) => `<span class="pill pill-path">${esc(pt)}</span>`).join("")}</span>
       </a>`
     )
     .join("");
 
-  // Scaling knobs + Sources
   const srcEl = document.getElementById("sources-list");
-  const knobs = m.meta.scaling_knobs || {};
+  const knobs = p.meta.scaling_knobs || {};
   const knobLines = Object.entries(knobs)
-    .map(([k, v]) => `<div><code>${esc(k)}</code>: ${esc(v)}</div>`)
+    .map(([k, val]) => `<div><code>${esc(k)}</code>: ${esc(val)}</div>`)
     .join("");
-  const citations = (m.meta.sources || [])
+  const citations = (p.meta.sources || [])
     .map((s) => `<div>• ${esc(s.citation)} ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">DOI ↗</a>` : ""}</div>`)
     .join("");
   srcEl.innerHTML = knobLines + citations;
@@ -879,7 +958,7 @@ async function renderDagQuadrant(m) {
       el.addEventListener("mousemove", (e) => showTooltip(e, el.dataset.tip));
       el.addEventListener("mouseleave", hideTooltip);
     });
-    foot.innerHTML = `<span class="pill pill-tier" style="margin-right:6px">✓ IR-verified</span> Bishop layout proven equivalent to Wren IR (Pa_layout = Pa_IR). Hover any node for IR details.`;
+    foot.innerHTML = `<span class="pill pill-tier" style="margin-right:6px">✓ IR-verified</span> Pretty DAG proven equivalent to Wren IR (Pa_layout = Pa_IR). Hover any node for IR details.`;
   } else if (state.dagTab === "mermaid") {
     zoomCtrls.classList.remove("hidden");
     const nNodes = m.dag?.nodes?.length ?? 0;
@@ -913,42 +992,103 @@ async function renderDagQuadrant(m) {
   }
 }
 
-function renderDetail(modelId) {
-  const m = state.bundle.models.find((x) => x.id === modelId) || state.bundle.models[0];
-  state.currentModel = m;
+const REL_LABELS = {
+  canonical: "canonical",
+  exact_reparameterization: "exact reparam",
+  marginalized: "marginalized",
+  approximation: "approx",
+  discretization: "discretization",
+};
+
+function setActiveNav(navKey) {
+  document.querySelectorAll(".nav-tab").forEach((a) => {
+    a.classList.toggle("active", a.dataset.nav === navKey);
+  });
+}
+
+function showOnlyView(viewId) {
+  for (const id of ["gallery-view", "usage-view", "info-view", "detail-view"]) {
+    document.getElementById(id).classList.toggle("hidden", id !== viewId);
+  }
+}
+
+function renderDetail(problemId, variantId) {
+  const p = state.bundle.problems.find((x) => x.id === problemId) || state.bundle.problems[0];
+  const v = (variantId && p.variants.find((x) => x.id === variantId)) || p.variants[0];
+  state.currentProblem = p;
+  state.currentVariant = v;
   state.dagZoom = 1.0;
   document.getElementById("dag-zoom-reset").textContent = "100%";
 
-  document.getElementById("gallery-view").classList.add("hidden");
-  document.getElementById("detail-view").classList.remove("hidden");
+  setActiveNav("gallery");
+  showOnlyView("detail-view");
   const jump = document.getElementById("model-jump");
   jump.classList.remove("hidden");
-  jump.value = m.id;
+  jump.value = p.id;
 
-  document.getElementById("detail-title").textContent = m.meta.name;
-  document.getElementById("detail-desc").textContent = m.meta.description || "";
+  document.getElementById("detail-title").textContent = p.meta.name;
+  document.getElementById("detail-meta-quiet").textContent =
+    `${p.meta.domain} · tier ${p.meta.tier} · D=${v.dimension}`;
+  document.getElementById("detail-desc").textContent = v.description || p.meta.description || "";
   document.getElementById("detail-badges").innerHTML = [
-    `<span class="pill pill-domain">${esc(m.meta.domain)}</span>`,
-    `<span class="pill pill-tier">tier ${esc(m.meta.tier)}</span>`,
-    `<span class="pill pill-dim">D=${esc(m.dimension)}</span>`,
-    ...(m.meta.pathologies || []).map((p) => `<span class="pill pill-path">${esc(p)}</span>`),
+    ...(v.suites || []).map((s) => `<span class="pill pill-muted">${esc(s)}</span>`),
+    ...(v.pathologies || []).map((pt) => `<span class="pill pill-path">${esc(pt)}</span>`),
   ].join("");
 
-  renderVizQuadrant(m);
-  renderCodeQuadrant(m);
-  renderBenchQuadrant(m);
-  renderDagQuadrant(m);
+  // Variant switcher bar (only shown for multi-variant problems)
+  const sw = document.getElementById("variant-switcher");
+  if (p.variants.length > 1) {
+    sw.classList.remove("hidden");
+    sw.innerHTML =
+      `<span class="variant-switcher-label">Variants:</span>` +
+      p.variants
+        .map((vv) => {
+          const active = vv.id === v.id ? "active" : "";
+          const rel = REL_LABELS[vv.relation] || vv.relation;
+          return `<button class="variant-pill ${active}" data-vid="${esc(vv.id)}">
+            <span>${esc(vv.label)}</span>
+            <span class="rel-tag">${esc(rel)} · D=${vv.dimension}</span>
+          </button>`;
+        })
+        .join("");
+    sw.querySelectorAll(".variant-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window.location.hash = `#model/${encodeURIComponent(p.id)}/${encodeURIComponent(btn.dataset.vid)}`;
+      });
+    });
+  } else {
+    sw.classList.add("hidden");
+    sw.innerHTML = "";
+  }
+
+  renderVizQuadrant(v);
+  renderCodeQuadrant(p, v);
+  renderBenchQuadrant(p, v);
+  renderDagQuadrant(v);
 }
 
 function route() {
   const hash = window.location.hash || "#/";
-  const match = hash.match(/^#model\/([^/]+)/);
+  const match = hash.match(/^#model\/([^/]+)(?:\/([^/]+))?/);
   if (match) {
-    renderDetail(decodeURIComponent(match[1]));
+    renderDetail(decodeURIComponent(match[1]), match[2] ? decodeURIComponent(match[2]) : null);
+  } else if (hash === "#/usage") {
+    state.currentProblem = null;
+    state.currentVariant = null;
+    setActiveNav("usage");
+    showOnlyView("usage-view");
+    document.getElementById("model-jump").classList.add("hidden");
+  } else if (hash === "#/info") {
+    state.currentProblem = null;
+    state.currentVariant = null;
+    setActiveNav("info");
+    showOnlyView("info-view");
+    document.getElementById("model-jump").classList.add("hidden");
   } else {
-    state.currentModel = null;
-    document.getElementById("detail-view").classList.add("hidden");
-    document.getElementById("gallery-view").classList.remove("hidden");
+    state.currentProblem = null;
+    state.currentVariant = null;
+    setActiveNav("gallery");
+    showOnlyView("gallery-view");
     document.getElementById("model-jump").classList.add("hidden");
     renderGallery();
   }
@@ -967,14 +1107,16 @@ function wireEvents() {
   document.querySelectorAll("#viz-tabs .tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.vizTab = btn.dataset.tab;
-      if (state.currentModel) renderVizQuadrant(state.currentModel);
+      if (state.currentVariant) renderVizQuadrant(state.currentVariant);
     });
   });
 
   document.querySelectorAll("#code-tabs .tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.codeTab = btn.dataset.tab;
-      if (state.currentModel) renderCodeQuadrant(state.currentModel);
+      if (state.currentProblem && state.currentVariant) {
+        renderCodeQuadrant(state.currentProblem, state.currentVariant);
+      }
     });
   });
 
@@ -990,13 +1132,15 @@ function wireEvents() {
 
   document.getElementById("log-scale-toggle").addEventListener("change", (e) => {
     state.logScale = e.target.checked;
-    if (state.currentModel) renderBenchQuadrant(state.currentModel);
+    if (state.currentProblem && state.currentVariant) {
+      renderBenchQuadrant(state.currentProblem, state.currentVariant);
+    }
   });
 
   document.querySelectorAll("#dag-tabs .tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.dagTab = btn.dataset.tab;
-      if (state.currentModel) renderDagQuadrant(state.currentModel);
+      if (state.currentVariant) renderDagQuadrant(state.currentVariant);
     });
   });
 
@@ -1039,8 +1183,8 @@ async function init() {
   }
 
   const jump = document.getElementById("model-jump");
-  jump.innerHTML = bundle.models
-    .map((m) => `<option value="${esc(m.id)}">${esc(m.id)} (D=${m.dimension})</option>`)
+  jump.innerHTML = bundle.problems
+    .map((p) => `<option value="${esc(p.id)}">${esc(p.id)} (${p.variants.length > 1 ? p.variants.length + " variants" : "D=" + p.variants[0].dimension})</option>`)
     .join("");
 
   wireEvents();

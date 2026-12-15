@@ -1,0 +1,231 @@
+{
+  "args": [
+    "t_all",
+    "y_obs",
+    "n_obs",
+    "period"
+  ],
+  "edges": [
+    {
+      "from": "alpha_qp",
+      "to": "K"
+    },
+    {
+      "from": "alpha_trend",
+      "to": "K"
+    },
+    {
+      "from": "ell_decay",
+      "to": "K"
+    },
+    {
+      "from": "ell_per",
+      "to": "K"
+    },
+    {
+      "from": "ell_trend",
+      "to": "K"
+    },
+    {
+      "from": "period",
+      "to": "K"
+    },
+    {
+      "from": "t_all",
+      "to": "K"
+    },
+    {
+      "from": "K",
+      "to": "L"
+    },
+    {
+      "from": "intercept",
+      "to": "mu"
+    },
+    {
+      "from": "t_all",
+      "to": "mu"
+    },
+    {
+      "from": "L",
+      "to": "f"
+    },
+    {
+      "from": "mu",
+      "to": "f"
+    },
+    {
+      "from": "f",
+      "to": "obs_y_obs"
+    },
+    {
+      "from": "sigma",
+      "to": "obs_y_obs"
+    }
+  ],
+  "model": "birthday_gp_function_space",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "t_all",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "t_all"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "period",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "period"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(0.0, 1.0)",
+      "id": "intercept",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "intercept"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 1.0)",
+      "id": "alpha_trend",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "alpha_trend"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(0.6, 0.6)",
+      "id": "ell_trend",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "ell_trend"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 1.0)",
+      "id": "alpha_qp",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "alpha_qp"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(-0.1, 0.5)",
+      "id": "ell_per",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "ell_per"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(1.4, 0.7)",
+      "id": "ell_decay",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "ell_decay"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 0.5)",
+      "id": "sigma",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "sigma"
+    },
+    {
+      "direct_parents": [
+        "alpha_qp",
+        "alpha_trend",
+        "ell_decay",
+        "ell_per",
+        "ell_trend",
+        "period",
+        "t_all"
+      ],
+      "expr": "_gp_latent_cov(t_all, alpha_trend, ell_trend, alpha_qp, ell_per, ell_decay, period)",
+      "id": "K",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "K"
+    },
+    {
+      "direct_parents": [
+        "K"
+      ],
+      "expr": "(cholesky(Symmetric(K))).L",
+      "id": "L",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "L"
+    },
+    {
+      "direct_parents": [
+        "intercept",
+        "t_all"
+      ],
+      "expr": "fill(intercept, length(t_all))",
+      "id": "mu",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "mu"
+    },
+    {
+      "direct_parents": [
+        "L",
+        "mu"
+      ],
+      "expr": "MvNormalScale(mu, L)",
+      "id": "f",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "f"
+    },
+    {
+      "direct_parents": [
+        "f",
+        "sigma"
+      ],
+      "expr": "Normal(f[i], sigma)",
+      "id": "obs_y_obs",
+      "kind": "observed",
+      "plate_id": "plate_1",
+      "symbol": "obs_y_obs"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "i",
+      "kind": "batch",
+      "label": "@batch i in 1:n_obs",
+      "parent_plate": null,
+      "range_expr": "1:n_obs"
+    }
+  ],
+  "stochastic_parents": {
+    "alpha_qp": [],
+    "alpha_trend": [],
+    "ell_decay": [],
+    "ell_per": [],
+    "ell_trend": [],
+    "f": [
+      "alpha_qp",
+      "alpha_trend",
+      "ell_decay",
+      "ell_per",
+      "ell_trend",
+      "intercept"
+    ],
+    "intercept": [],
+    "obs_y_obs": [
+      "f",
+      "sigma"
+    ],
+    "sigma": []
+  }
+}

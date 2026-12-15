@@ -1,9 +1,10 @@
 #!/usr/bin/env julia
-# Build the static GitHub Pages gallery + 2x2 Model Inspector site into `site/`.
+# Build the static GitHub Pages Gallery (1 card per Problem, with Variant Switcher
+# inside the 2x2 Model Inspector) into `site/`.
 #
 # Usage:
-#   julia --project=. scripts/build_site.jl          # uses cached benchmarks.json if present
-#   julia --project=. scripts/build_site.jl --bench  # forces fresh smoke benchmarks & writes benchmarks.json
+#   julia --project=. scripts/build_site.jl          # uses cached benchmarks if present
+#   julia --project=. scripts/build_site.jl --bench  # forces fresh smoke benchmarks
 
 push!(LOAD_PATH, joinpath(@__DIR__, "..", "src"))
 
@@ -16,7 +17,6 @@ using DensityPile
 const REPO_ROOT = normpath(joinpath(@__DIR__, ".."))
 
 function _extract_wren_snippet(full_code::AbstractString)
-    # Grab from the first `@wren` block through its matching `end` (column 0 `end`).
     lines = split(full_code, '\n')
     start_idx = findfirst(l -> startswith(strip(l), "@wren"), lines)
     start_idx === nothing && return full_code
@@ -50,97 +50,156 @@ function _generic_viz_fallback(model, seed::Int=999)
     )
 end
 
+function _bench_path_for(entry::ModelEntry)
+    if entry.variant_id == "default"
+        return joinpath(entry.problem_dir, "benchmarks.json")
+    else
+        bdir = joinpath(entry.problem_dir, "benchmarks")
+        mkpath(bdir)
+        return joinpath(bdir, "$(entry.variant_id).json")
+    end
+end
+
+function _call_viz_payload(mod::Module, model, data, nuts_chain, config)
+    viz_fn = Base.invokelatest(getfield, mod, :viz_payload)
+    if Base.invokelatest(hasmethod, viz_fn, Tuple{Any,AbstractDict,Any,AbstractDict})
+        return Base.invokelatest(viz_fn, model, data, nuts_chain, config)
+    else
+        return Base.invokelatest(viz_fn, model, data, nuts_chain)
+    end
+end
+
 function main()
     force_bench = "--bench" in ARGS
-    dirs = discover_models(REPO_ROOT)
-    models_payload = Dict{String,Any}[]
+    pdirs = discover_problems(REPO_ROOT)
+    problems_payload = Dict{String,Any}[]
+    loaded_viz_dirs = Set{String}()
 
-    for d in dirs
-        entry = load_model_entry(d)
-        println("Building site payload for $(entry.id)...")
+    for pd in pdirs
+        entries = load_problem_entries(pd)
+        first_e = entries[1]
+        variants_out = Dict{String,Any}[]
 
-        bench_path = joinpath(d, "benchmarks.json")
-        nuts_chain = nothing
-        bench_data = if force_bench || !isfile(bench_path)
-            println("  -> Running smoke benchmarks (NUTS, MALA, RWMH, PT-RWMH)...")
-            bd, chn = Base.invokelatest(run_smoke_benchmarks, entry.model)
-            nuts_chain = chn
-            write(bench_path, JSON.json(bd, 2) * "\n")
-            bd
-        else
-            println("  -> Using cached benchmarks.json (pass --bench to refresh)")
-            JSON.parsefile(bench_path; dicttype=Dict{String,Any})
-        end
-
-        # Optional per-model visualization payload (`models/<id>/viz.jl`)
-        viz_path = joinpath(d, "viz.jl")
-        viz_data = if isfile(viz_path)
-            Base.include(entry.mod, viz_path)
-            viz_fn = Base.invokelatest(getfield, entry.mod, :viz_payload)
-            # If cached benchmarks were used, optionally run a tiny 120-step NUTS pass just for draw overlays
-            if nuts_chain === nothing && Bool(get(entry.meta, "differentiable", false))
-                try
-                    nuts_chain = Base.invokelatest(
-                        Wren.nuts,
-                        Xoshiro(2027),
-                        entry.model,
-                        120,
-                        1;
-                        adtype=AutoForwardDiff(),
-                        progress=false,
-                    )
-                catch
-                    nuts_chain = nothing
-                end
+        for entry in entries
+            println("Building site payload for $(entry.id)...")
+            bench_path = _bench_path_for(entry)
+            nuts_chain = nothing
+            bench_data = if force_bench || !isfile(bench_path)
+                # Keep smoke benchmarks brisk for high-D latent GP variants
+                n_warm, n_samp = (entry.problem_id == "birthday_gp" && entry.variant_id != "marginal") ? (80, 140) : (200, 400)
+                println("  -> Running smoke benchmarks (NUTS, MALA, RWMH, PT-RWMH; n=$n_samp)...")
+                bd, chn = Base.invokelatest(run_smoke_benchmarks, entry.model; n_warmup=n_warm, n_samples=n_samp)
+                nuts_chain = chn
+                write(bench_path, JSON.json(bd, 2) * "\n")
+                bd
+            else
+                println("  -> Using cached $(relpath(bench_path, REPO_ROOT))")
+                JSON.parsefile(bench_path; dicttype=Dict{String,Any})
             end
-            Base.invokelatest(viz_fn, entry.model, entry.data, nuts_chain)
-        else
-            Base.invokelatest(_generic_viz_fallback, entry.model)
+
+            viz_path = joinpath(entry.variant_dir, "viz.jl")
+            viz_data = if isfile(viz_path)
+                if !(entry.variant_dir in loaded_viz_dirs)
+                    Base.include(entry.mod, viz_path)
+                    push!(loaded_viz_dirs, entry.variant_dir)
+                end
+                if nuts_chain === nothing && Bool(get(entry.meta, "differentiable", false))
+                    try
+                        n_draw = (entry.problem_id == "birthday_gp" && entry.variant_id != "marginal") ? 40 : 80
+                        quick_warmup = Wren.DynamicHMC.default_warmup_stages(;
+                            init_steps=25, middle_steps=40, doubling_stages=2, terminating_steps=25,
+                        )
+                        nuts_chain = Base.invokelatest(
+                            Wren.nuts,
+                            Xoshiro(2027),
+                            entry.model,
+                            n_draw,
+                            1;
+                            adtype=AutoForwardDiff(),
+                            progress=false,
+                            warmup_stages=quick_warmup,
+                            algorithm=Wren.DynamicHMC.NUTS(; max_depth=8),
+                        )
+                    catch
+                        nuts_chain = nothing
+                    end
+                end
+                _call_viz_payload(entry.mod, entry.model, entry.data, nuts_chain, entry.config)
+            else
+                Base.invokelatest(_generic_viz_fallback, entry.model)
+            end
+
+            dag = extract_dag(entry.model)
+            dag_mmd = isfile(joinpath(entry.variant_dir, "dag.mmd")) ?
+                read(joinpath(entry.variant_dir, "dag.mmd"), String) : dag_to_mermaid(dag)
+            dag_dict = isfile(joinpath(entry.variant_dir, "dag.json")) ?
+                JSON.parsefile(joinpath(entry.variant_dir, "dag.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
+
+            layout_path = joinpath(entry.variant_dir, "dag_layout.json")
+            dag_layout = if isfile(layout_path)
+                lay = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
+                ok, lmsgs = verify_dag_layout(dag, lay)
+                ok || error("dag_layout.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
+                lay
+            else
+                nothing
+            end
+
+            model_rel = relpath(joinpath(entry.variant_dir, "model.jl"), REPO_ROOT)
+            meta_rel = relpath(joinpath(entry.problem_dir, "meta.json"), REPO_ROOT)
+            full_code = read(joinpath(entry.variant_dir, "model.jl"), String)
+            wren_code = _extract_wren_snippet(full_code)
+
+            push!(
+                variants_out,
+                Dict(
+                    "id" => entry.variant_id,
+                    "full_id" => entry.id,
+                    "label" => entry.variant_label,
+                    "relation" => entry.relation,
+                    "reference_variant" => entry.reference_variant,
+                    "suites" => entry.suites,
+                    "config" => entry.config,
+                    "dimension" => Int(get(bench_data, "dimension", 0)),
+                    "description" => get(entry.meta, "description", ""),
+                    "pathologies" => get(entry.meta, "pathologies", Any[]),
+                    "model_rel_path" => model_rel,
+                    "meta_rel_path" => meta_rel,
+                    "code_wren" => wren_code,
+                    "code_full" => full_code,
+                    "dag_mmd" => dag_mmd,
+                    "dag" => dag_dict,
+                    "dag_layout" => dag_layout,
+                    "benchmarks" => bench_data,
+                    "viz" => viz_data,
+                ),
+            )
         end
 
-        dag = extract_dag(entry.model)
-        dag_mmd = isfile(joinpath(d, "dag.mmd")) ? read(joinpath(d, "dag.mmd"), String) : dag_to_mermaid(dag)
-        dag_dict = isfile(joinpath(d, "dag.json")) ? JSON.parsefile(joinpath(d, "dag.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
-        layout_path = joinpath(d, "dag_layout.json")
-        dag_layout = if isfile(layout_path)
-            lay = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
-            ok, lmsgs = verify_dag_layout(dag, lay)
-            ok || error("dag_layout.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
-            lay
-        else
-            nothing
-        end
-
-        full_code = read(joinpath(d, "model.jl"), String)
-        wren_code = _extract_wren_snippet(full_code)
-        meta_raw = read(joinpath(d, "meta.json"), String)
+        all_suites = sort!(unique(vcat([v["suites"] for v in variants_out]...)))
+        meta_raw = read(joinpath(first_e.problem_dir, "meta.json"), String)
 
         push!(
-            models_payload,
+            problems_payload,
             Dict(
-                "id" => entry.id,
-                "meta" => entry.meta,
+                "id" => first_e.problem_id,
+                "meta" => first_e.problem_meta,
                 "meta_raw" => meta_raw,
-                "dimension" => Int(get(bench_data, "dimension", 0)),
-                "code_wren" => wren_code,
-                "code_full" => full_code,
-                "dag_mmd" => dag_mmd,
-                "dag" => dag_dict,
-                "dag_layout" => dag_layout,
-                "benchmarks" => bench_data,
-                "viz" => viz_data,
+                "suites" => all_suites,
+                "default_variant" => variants_out[1]["id"],
+                "variants" => variants_out,
             ),
         )
     end
 
-    # Attach similar-problem recommendations for every model
-    for m in models_payload
+    # Problem-level similar recommendations
+    for p in problems_payload
         scored = Tuple{Float64,Dict{String,Any}}[]
-        for other in models_payload
-            other["id"] == m["id"] && continue
-            s = _similarity_score(m["meta"], other["meta"])
+        for other in problems_payload
+            other["id"] == p["id"] && continue
+            s = _similarity_score(p["meta"], other["meta"])
             shared = sort!(collect(intersect(
-                Set(String.(get(m["meta"], "pathologies", Any[]))),
+                Set(String.(get(p["meta"], "pathologies", Any[]))),
                 Set(String.(get(other["meta"], "pathologies", Any[]))),
             )))
             push!(
@@ -159,14 +218,12 @@ function main()
             )
         end
         sort!(scored; by=first, rev=true)
-        m["similar"] = [last(x) for x in scored[1:min(end, 4)]]
+        p["similar"] = [last(x) for x in scored[1:min(end, 4)]]
     end
 
     site_dir = joinpath(REPO_ROOT, "site")
     web_dir = joinpath(REPO_ROOT, "web")
     mkpath(site_dir)
-
-    # Copy static frontend assets
     for fname in readdir(web_dir)
         cp(joinpath(web_dir, fname), joinpath(site_dir, fname); force=true)
     end
@@ -176,13 +233,14 @@ function main()
         "repo_url" => "https://github.com/JasonPekos/massive-pile-of-densities",
         "generated_at" => Dates.format(Dates.now(Dates.UTC), dateformat"yyyy-mm-ddTHH:MM:SSZ"),
         "wren_version" => string(pkgversion(Wren)),
-        "models" => models_payload,
+        "problems" => problems_payload,
     )
 
     json_str = JSON.json(bundle)
     write(joinpath(site_dir, "data.json"), json_str * "\n")
     write(joinpath(site_dir, "data.js"), "window.__DENSITY_PILE_DATA__ = " * json_str * ";\n")
-    println("Site built cleanly into $(site_dir) ($(length(models_payload)) models).")
+    n_vars = sum(length(p["variants"]) for p in problems_payload)
+    println("Site built cleanly into $(site_dir) ($(length(problems_payload)) problems, $(n_vars) variants).")
 end
 
 main()

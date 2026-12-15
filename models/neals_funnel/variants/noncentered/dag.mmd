@@ -1,0 +1,22 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for neals_funnel_noncentered
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    v_sd["v_sd: arg"]
+    v(("v: Normal(0.0, v_sd)"))
+    x["x: exp(0.5v) .* z"]
+    subgraph plate_1["iid (D_dim)"]
+        z(("z: Normal(0.0, 1.0)"))
+    end
+
+    v_sd --> v
+    v --> x
+    z --> x
+
+    class v,z latent
+    class x deterministic
+    class v_sd data
