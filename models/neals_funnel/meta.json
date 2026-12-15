@@ -1,0 +1,35 @@
+{
+  "id": "neals_funnel",
+  "name": "Neal's Funnel (Centered, 10D)",
+  "domain": "synthetic_geometry",
+  "tier": 1,
+  "support": "continuous",
+  "differentiable": true,
+  "has_observations": false,
+  "pathologies": [
+    "funnel",
+    "varying_curvature",
+    "hmc_divergences"
+  ],
+  "description": "Radford Neal's classic 10-dimensional hierarchical funnel in centered parameterization: v ~ N(0, 3), x_1..x_9 ~ N(0, exp(v/2)). Exponentially varying curvature across v causes standard HMC/NUTS to miss the narrow neck while exact analytical marginals are known.",
+  "scaling_knobs": {
+    "D": "Number of lower-level variables x_i (default 9 -> dim 10)",
+    "v_sd": "Standard deviation of log-scale variable v (default 3.0; larger values sharpen the funnel exponentially)"
+  },
+  "sources": [
+    {
+      "citation": "Neal, R. M. (2003). Slice sampling. Annals of Statistics, 31(3), 705-767.",
+      "url": "https://doi.org/10.1214/aos/1056562461"
+    },
+    {
+      "citation": "Betancourt, M., & Girolami, M. (2015). Hamiltonian Monte Carlo for hierarchical models. Current Trends in Bayesian Methodology with Applications, 79(30), 2-4.",
+      "url": "https://arxiv.org/abs/1312.0906"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 6,
+    "logdensity_tol": 1e-8,
+    "reference": "Distributions.jl independent constrained logjoint"
+  }
+}

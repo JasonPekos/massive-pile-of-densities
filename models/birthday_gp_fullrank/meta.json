@@ -1,0 +1,34 @@
+{
+  "id": "birthday_gp_fullrank",
+  "name": "Birthday Problem Full-Rank Quasi-Periodic GP",
+  "domain": "gaussian_processes",
+  "tier": 1,
+  "support": "continuous",
+  "differentiable": true,
+  "pathologies": [
+    "gp_hyperparameter_ridge",
+    "cubic_likelihood_cost",
+    "weak_identifiability",
+    "multiscale_kernels"
+  ],
+  "description": "Full-rank marginal Gaussian process decomposition (smooth squared-exponential trend + quasi-periodic yearly seasonal kernel) inspired by Gelman et al. (BDA3, Ch. 21) and Aki Vehtari's Stan Birthdays case study. Features dense O(N^3) Cholesky gradients and strong amplitude/lengthscale ridges.",
+  "scaling_knobs": {
+    "N": "Number of time points in the full-rank covariance matrix (default 84 spanning 3.5 years; O(N^3) Cholesky cost)"
+  },
+  "sources": [
+    {
+      "citation": "Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., & Rubin, D. B. (2013). Bayesian Data Analysis (3rd ed.), Chapter 21 (Gaussian Process Models — Birthdays).",
+      "url": "http://www.stat.columbia.edu/~gelman/book/"
+    },
+    {
+      "citation": "Vehtari, A. (2023). Birthdays Gaussian Process Case Study (Stan). GitHub: avehtari/casestudies/Birthdays.",
+      "url": "https://github.com/avehtari/casestudies/tree/master/Birthdays"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 6,
+    "logdensity_tol": 1e-8,
+    "reference": "Distributions.jl MvNormal independent constrained logjoint"
+  }
+}

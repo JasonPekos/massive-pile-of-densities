@@ -257,7 +257,8 @@ function verify_model(entry::ModelEntry; check_dag_drift::Bool=true, seed::Int=2
         dag = extract_dag(entry.model)
         n_latent = count(n -> n.kind == "latent", dag.nodes)
         n_obs = count(n -> n.kind in ("observed", "factor"), dag.nodes)
-        if n_latent == 0 || n_obs == 0
+        expects_obs = Bool(get(entry.meta, "has_observations", true))
+        if n_latent == 0 || (expects_obs && n_obs == 0)
             push!(msgs, "Extracted DAG looks degenerate: latent=$n_latent, observed/factor=$n_obs")
             dag_ok = false
         end

@@ -182,6 +182,9 @@ function verify_dag_layout(dag::ModelDAG, layout::AbstractDict)
         if ir_pid !== nothing
             ir_plate_to_lplate[String(ir_pid)] = pid
         end
+        for ir_pid_item in get(lp, "ir_plate_ids", Any[])
+            ir_plate_to_lplate[String(ir_pid_item)] = pid
+        end
     end
 
     for p in dag.plates

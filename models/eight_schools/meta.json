@@ -1,0 +1,33 @@
+{
+  "id": "eight_schools",
+  "name": "Eight Schools (Centered Hierarchical Normal)",
+  "domain": "hierarchical_meta_analysis",
+  "tier": 1,
+  "support": "continuous",
+  "differentiable": true,
+  "pathologies": [
+    "funnel",
+    "varying_curvature",
+    "hierarchical_shrinkage"
+  ],
+  "description": "Rubin (1981) / BDA3 Eight Schools meta-analysis in centered parameterization. Exhibits the classic small-τ funnel that traps fixed-step HMC and serves as a canonical benchmark for both adaptive samplers and automatic non-centering IR graph rewrites.",
+  "scaling_knobs": {
+    "J": "Number of schools/groups (classic benchmark J = 8 -> dim 10)"
+  },
+  "sources": [
+    {
+      "citation": "Rubin, D. B. (1981). Estimation in parallel randomized experiments. Journal of Educational Statistics, 6(4), 377-401.",
+      "url": "https://doi.org/10.3102/10769986006004377"
+    },
+    {
+      "citation": "Gelman, A., Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A., & Rubin, D. B. (2013). Bayesian Data Analysis (3rd ed.), Section 5.5.",
+      "url": "http://www.stat.columbia.edu/~gelman/book/"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 6,
+    "logdensity_tol": 1e-8,
+    "reference": "Distributions.jl independent constrained logjoint"
+  }
+}

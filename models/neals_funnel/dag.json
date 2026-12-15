@@ -1,0 +1,63 @@
+{
+  "args": [
+    "D_dim",
+    "v_sd"
+  ],
+  "edges": [
+    {
+      "from": "v_sd",
+      "to": "v"
+    },
+    {
+      "from": "v",
+      "to": "x"
+    }
+  ],
+  "model": "neals_funnel",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "v_sd",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "v_sd"
+    },
+    {
+      "direct_parents": [
+        "v_sd"
+      ],
+      "expr": "Normal(0.0, v_sd)",
+      "id": "v",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "v"
+    },
+    {
+      "direct_parents": [
+        "v"
+      ],
+      "expr": "Normal(0.0, exp(0.5v))",
+      "id": "x",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "x"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "iid",
+      "kind": "iid",
+      "label": "iid (D_dim)",
+      "parent_plate": null,
+      "range_expr": "D_dim"
+    }
+  ],
+  "stochastic_parents": {
+    "v": [],
+    "x": [
+      "v"
+    ]
+  }
+}

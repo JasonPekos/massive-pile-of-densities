@@ -254,6 +254,148 @@ function renderGaborPanel(viz, { showPrior = true, compact = false } = {}) {
     .join("")}</div>`;
 }
 
+function renderFunnelPlot(viz, { showPrior = true, compact = false } = {}) {
+  const W = compact ? 320 : 620;
+  const H = compact ? 140 : 310;
+  const pad = compact
+    ? { l: 16, r: 16, t: 8, b: 10 }
+    : { l: 48, r: 18, t: 18, b: 36 };
+
+  const xg = viz.x_grid, vg = viz.v_grid, G = viz.lp_grid;
+  const xMin = xg[0], xMax = xg[xg.length - 1];
+  const vMin = vg[0], vMax = vg[vg.length - 1];
+  const sx = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
+  const sy = (v) => H - pad.b - ((v - vMin) / (vMax - vMin)) * (H - pad.t - pad.b);
+
+  const cw = (W - pad.l - pad.r) / xg.length + 0.6;
+  const ch = (H - pad.t - pad.b) / vg.length + 0.6;
+  let lo = Infinity, hi = -Infinity;
+  for (const row of G) for (const val of row) { if (val < lo) lo = val; if (val > hi) hi = val; }
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (let r = 0; r < vg.length; r++) {
+    const py = sy(vg[r]) - ch / 2;
+    for (let c = 0; c < xg.length; c++) {
+      const px = sx(xg[c]) - cw / 2;
+      const t = (G[r][c] - lo) / (hi - lo || 1);
+      svg += `<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${viridis(t)}" fill-opacity="0.82"/>`;
+    }
+  }
+
+  // Exact target draws (white hollow circles when showPrior is on)
+  if (showPrior && viz.exact_pts) {
+    for (const [xx, vv] of viz.exact_pts) {
+      svg += `<circle cx="${sx(xx).toFixed(1)}" cy="${sy(vv).toFixed(1)}" r="${compact ? 1.5 : 2.3}" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1"/>`;
+    }
+  }
+  // Centered NUTS draws (bright gold/orange dots)
+  if (viz.nuts_pts) {
+    for (const [xx, vv] of viz.nuts_pts) {
+      svg += `<circle cx="${sx(xx).toFixed(1)}" cy="${sy(vv).toFixed(1)}" r="${compact ? 1.8 : 2.8}" fill="#ffdf6b" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.5"/>`;
+    }
+  }
+
+  if (!compact) {
+    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">x₁ (gold = centered NUTS draws, white rings = exact target)</text>`;
+    svg += `<text x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">v (log-scale)</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderCaterpillarPlot(viz, { compact = false } = {}) {
+  const W = compact ? 320 : 620;
+  const H = compact ? 140 : 310;
+  const pad = compact
+    ? { l: 24, r: 12, t: 10, b: 14 }
+    : { l: 48, r: 22, t: 24, b: 34 };
+
+  const J = viz.schools.length;
+  const xMin = -28, xMax = 52;
+  const sx = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
+  const rowH = (H - pad.t - pad.b) / J;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" fill="#fafbfd" stroke="#e2e8f0"/>`;
+
+  // Zero reference line & posterior mean mu line
+  svg += `<line x1="${sx(0).toFixed(1)}" y1="${pad.t}" x2="${sx(0).toFixed(1)}" y2="${H - pad.b}" stroke="#cbd5e1" stroke-dasharray="3 3"/>`;
+  svg += `<line x1="${sx(viz.mu_mean).toFixed(1)}" y1="${pad.t}" x2="${sx(viz.mu_mean).toFixed(1)}" y2="${H - pad.b}" stroke="#2563eb" stroke-dasharray="4 3" stroke-width="1.3"/>`;
+
+  for (let j = 0; j < J; j++) {
+    const yc = pad.t + (j + 0.5) * rowH;
+    const yObs = yc - (compact ? 2.5 : 4.5);
+    const yPost = yc + (compact ? 2.5 : 4.5);
+
+    // Observed y_j ± sigma_j
+    svg += `<line x1="${sx(viz.y[j] - viz.sigma[j]).toFixed(1)}" y1="${yObs.toFixed(1)}" x2="${sx(viz.y[j] + viz.sigma[j]).toFixed(1)}" y2="${yObs.toFixed(1)}" stroke="#94a3b8" stroke-width="1.4"/>`;
+    svg += `<circle cx="${sx(viz.y[j]).toFixed(1)}" cy="${yObs.toFixed(1)}" r="${compact ? 2.2 : 3.2}" fill="#fff" stroke="#64748b" stroke-width="1.3"/>`;
+
+    // Posterior theta_j (10-90% CI + mean)
+    svg += `<line x1="${sx(viz.post_q10[j]).toFixed(1)}" y1="${yPost.toFixed(1)}" x2="${sx(viz.post_q90[j]).toFixed(1)}" y2="${yPost.toFixed(1)}" stroke="#2563eb" stroke-width="${compact ? 1.8 : 2.6}"/>`;
+    svg += `<circle cx="${sx(viz.post_mean[j]).toFixed(1)}" cy="${yPost.toFixed(1)}" r="${compact ? 2.5 : 3.8}" fill="#2563eb"/>`;
+
+    if (!compact) {
+      svg += `<text x="${pad.l - 8}" y="${(yc + 4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#334155" font-family="var(--mono)">${esc(viz.schools[j])}</text>`;
+    }
+  }
+
+  if (!compact) {
+    svg += `<g transform="translate(${pad.l + 8}, 14)" font-family="var(--mono)" font-size="10" fill="#334155">
+      <circle cx="0" cy="-3" r="3" fill="#fff" stroke="#64748b" stroke-width="1.3"/><text x="8" y="0">observed yⱼ ± σⱼ</text>
+      <circle cx="130" cy="-3" r="3.4" fill="#2563eb"/><text x="138" y="0">NUTS θⱼ (80% CI)</text>
+      <line x1="266" y1="-3" x2="280" y2="-3" stroke="#2563eb" stroke-dasharray="4 3" stroke-width="1.3"/><text x="285" y="0">E[μ] = ${viz.mu_mean}</text>
+    </g>`;
+    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">Coaching treatment effect (SAT points)</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderGPDecompPlot(viz, { showPrior = true, compact = false } = {}) {
+  const W = compact ? 320 : 620;
+  const H = compact ? 140 : 310;
+  const pad = compact
+    ? { l: 24, r: 10, t: 10, b: 16 }
+    : { l: 48, r: 18, t: 22, b: 36 };
+
+  const xs = viz.t_grid;
+  const allY = [...viz.y, ...viz.f_total, ...viz.f_trend, ...viz.f_qp];
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const yMin = Math.min(...allY) - 0.25, yMax = Math.max(...allY) + 0.25;
+  const sx = (x) => pad.l + ((x - xMin) / (xMax - xMin || 1)) * (W - pad.l - pad.r);
+  const sy = (y) => H - pad.b - ((y - yMin) / (yMax - yMin || 1)) * (H - pad.t - pad.b);
+
+  const poly = (ys) => ys.map((y, i) => `${sx(xs[i]).toFixed(1)},${sy(y).toFixed(1)}`).join(" ");
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" fill="#fafbfd" stroke="#e2e8f0"/>`;
+
+  // Observed points
+  for (let i = 0; i < viz.t.length; i++) {
+    svg += `<circle cx="${sx(viz.t[i]).toFixed(1)}" cy="${sy(viz.y[i]).toFixed(1)}" r="${compact ? 1.6 : 2.5}" fill="#64748b" fill-opacity="0.55"/>`;
+  }
+
+  // Component curves: quasi-periodic seasonal (optional toggle) + smooth trend + total GP posterior mean
+  if (showPrior) {
+    svg += `<polyline fill="none" stroke="#059669" stroke-width="1.4" stroke-opacity="0.7" stroke-dasharray="4 2" points="${poly(viz.f_qp)}"/>`;
+  }
+  svg += `<polyline fill="none" stroke="#d97706" stroke-width="${compact ? 1.6 : 2.1}" points="${poly(viz.f_trend)}"/>`;
+  svg += `<polyline fill="none" stroke="#2563eb" stroke-width="${compact ? 1.8 : 2.3}" points="${poly(viz.f_total)}"/>`;
+
+  if (!compact) {
+    svg += `<g transform="translate(${pad.l + 8}, 14)" font-family="var(--mono)" font-size="10" fill="#334155">
+      <line x1="0" y1="-3" x2="14" y2="-3" stroke="#2563eb" stroke-width="2.2"/><text x="18" y="0">GP mean (f₁+f₂)</text>
+      <line x1="130" y1="-3" x2="144" y2="-3" stroke="#d97706" stroke-width="2.1"/><text x="148" y="0">trend f₁</text>
+      ${showPrior ? `<line x1="215" y1="-3" x2="229" y2="-3" stroke="#059669" stroke-dasharray="4 2" stroke-width="1.6"/><text x="233" y="0">quasi-periodic f₂</text>` : ""}
+    </g>`;
+    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">Time (years)</text>`;
+    svg += `<text x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">Standardized births</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
 function renderSlicePlot(slice) {
   if (!slice) return `<p class="bench-note">No log-density slice computed for this model.</p>`;
   const W = 620, H = 295;
@@ -444,6 +586,9 @@ function renderGallery() {
       if (m.viz?.kind === "rv_timeseries") thumb = renderRVPlot(m.viz, { showPrior: false, compact: true });
       else if (m.viz?.kind === "bridge_2d") thumb = renderBridgePlot(m.viz, { showPrior: false, compact: true });
       else if (m.viz?.kind === "gabor_2d") thumb = renderGaborPanel(m.viz, { showPrior: false, compact: true });
+      else if (m.viz?.kind === "funnel_2d") thumb = renderFunnelPlot(m.viz, { showPrior: false, compact: true });
+      else if (m.viz?.kind === "caterpillar") thumb = renderCaterpillarPlot(m.viz, { compact: true });
+      else if (m.viz?.kind === "gp_decomp") thumb = renderGPDecompPlot(m.viz, { showPrior: true, compact: true });
 
       const paths = (m.meta.pathologies || [])
         .slice(0, 3)
@@ -499,6 +644,16 @@ function renderVizQuadrant(m) {
     } else if (m.viz?.kind === "gabor_2d") {
       stage.innerHTML = renderGaborPanel(m.viz, { showPrior: state.showPrior });
       cap.textContent = "10×10 observed noisy Gabor texture vs. ground truth, Wren.nuts draws, and a prior predictive draw.";
+    } else if (m.viz?.kind === "funnel_2d") {
+      stage.innerHTML = renderFunnelPlot(m.viz, { showPrior: state.showPrior });
+      cap.textContent = "Exact 2D marginal density of Neal's funnel with centered Wren.nuts draws (gold) vs. exact i.i.d. target draws (white rings) — watch the neck below v = -3.";
+    } else if (m.viz?.kind === "caterpillar") {
+      ctrls.innerHTML = "";
+      stage.innerHTML = renderCaterpillarPlot(m.viz);
+      cap.textContent = "Observed school effects (yⱼ ± σⱼ) vs. centered Wren.nuts posterior 80% credible intervals for θⱼ, illustrating partial pooling toward μ.";
+    } else if (m.viz?.kind === "gp_decomp") {
+      stage.innerHTML = renderGPDecompPlot(m.viz, { showPrior: state.showPrior });
+      cap.textContent = "Exact analytical GP posterior decomposition at NUTS median hyperparameters: total mean f₁+f₂ (blue), smooth trend f₁ (amber), and quasi-periodic yearly cycle f₂ (green).";
     } else {
       stage.innerHTML = `<p class="bench-note">No bespoke visualization defined for this model.</p>`;
       cap.textContent = "";
