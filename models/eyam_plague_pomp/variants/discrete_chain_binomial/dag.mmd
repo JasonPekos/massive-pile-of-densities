@@ -1,0 +1,82 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for eyam_discrete_pomp
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    dt["dt: arg"]
+    S0["S0: arg"]
+    I0["I0: arg"]
+    R0["R0: arg"]
+    N["N: arg"]
+    beta(("beta: LogNormal(1.2, 0.7)"))
+    gamma(("gamma: LogNormal(0.8, 0.7)"))
+    eps(("eps: Beta(1.0, 25.0)"))
+    T["T: length(dt)"]
+    S["S: S0"]
+    I_cur["I_cur: I0"]
+    R["R: R0"]
+    subgraph plate_1["for k in 1:T"]
+        p_si["p_si: clamp(1.0 - exp((-beta * I_cur * dt[k]) / N), 1.0e-12, ..."]
+        p_ir["p_ir: clamp(1.0 - exp(-gamma * dt[k]), 1.0e-12, 1.0 - 1.0e-12)"]
+        dSI(("dSI: Binomial(S, p_si)"))
+        dIR(("dIR: Binomial(I_cur, p_ir)"))
+        n_si["n_si: round(Int, dSI[k])"]
+        n_ir["n_ir: round(Int, dIR[k])"]
+        S_2["S_2: S - n_si"]
+        I_cur_2["I_cur_2: (I_cur + n_si) - n_ir"]
+        R_2["R_2: R + n_ir"]
+        S_traj["S_traj: S"]
+        I_traj["I_traj: I_cur"]
+        R_traj["R_traj: R"]
+        s_pos["s_pos: max(S, 0)"]
+        i_pos["i_pos: max(I_cur, 0)"]
+        r_pos["r_pos: max(R, 0)"]
+        tot["tot: max(s_pos + i_pos + r_pos, 1)"]
+        probs["probs: [(1.0 - eps) * (s_pos / tot) + eps / 3.0, (1.0 - eps) ..."]
+        obs_obs_mat(["obs_obs_mat: Multinomial(N, probs)"])
+    end
+
+    dt --> T
+    S0 --> S
+    I0 --> I_cur
+    R0 --> R
+    I_cur --> p_si
+    N --> p_si
+    beta --> p_si
+    dt --> p_si
+    dt --> p_ir
+    gamma --> p_ir
+    S --> dSI
+    p_si --> dSI
+    I_cur --> dIR
+    p_ir --> dIR
+    dSI --> n_si
+    dIR --> n_ir
+    n_si --> S_2
+    n_ir --> I_cur_2
+    n_si --> I_cur_2
+    n_ir --> R_2
+    S_2 --> S_traj
+    I_cur_2 --> I_traj
+    R_2 --> R_traj
+    S_2 --> s_pos
+    I_cur_2 --> i_pos
+    R_2 --> r_pos
+    i_pos --> tot
+    r_pos --> tot
+    s_pos --> tot
+    eps --> probs
+    i_pos --> probs
+    r_pos --> probs
+    s_pos --> probs
+    tot --> probs
+    N --> obs_obs_mat
+    probs --> obs_obs_mat
+
+    class beta,gamma,eps,dSI,dIR latent
+    class obs_obs_mat observed
+    class T,S,I_cur,R,p_si,p_ir,n_si,n_ir,S_2,I_cur_2,R_2,S_traj,I_traj,R_traj,s_pos,i_pos,r_pos,tot,probs deterministic
+    class dt,S0,I0,R0,N data

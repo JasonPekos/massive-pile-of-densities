@@ -42,8 +42,9 @@ massive-pile-of-densities/
 | :--- | :--- | :---: | :--- |
 | `astro_radial_velocity` | Astronomy | 1 | Periodogram aliasing, periodic wrapping, eccentricity funnel, Newton-Raphson Kepler solver |
 | `birthday_gp_fullrank` | Gaussian Processes | 1 | Full-rank $\mathcal{O}(N^3)$ Cholesky quasi-periodic GP, amplitude/lengthscale ridges |
-| `eight_schools` | Hierarchical Meta-Analysis | 1 | Centered small-$\tau$ funnel, partial pooling / shrinkage baseline |
-| `neals_funnel` | Synthetic Geometry | 1 | Canonical centered 10D funnel, exponentially varying curvature (no observations) |
+| `eight_schools` | Hierarchical Meta-Analysis | 1 | Centered vs. non-centered small-$\tau$ funnel (exact pushforward verified) |
+| `eyam_plague_pomp` | Epidemiology (POMP) | 2 | 1666 Eyam plague $(S, I, R)$ 3-category Multinomial: discrete chain-binomial (mixed/HMC-incompatible) + continuous stochastic-forcing |
+| `neals_funnel` | Synthetic Geometry | 1 | Centered vs. non-centered 10D funnel (exact pushforward verified; no observations) |
 | `obstacle_brownian_bridge` | Stochastic Processes (SDE / $h$-transform) | 2 | Topological bimodality around obstacle, $O(M/T)$ bridge precision stiffness |
 | `texture_gabor_field` | Closed-Universe Texture Synthesis | 1 | $K!$ permutation symmetry, spatial-frequency corrugation, non-convex inverse rendering |
 

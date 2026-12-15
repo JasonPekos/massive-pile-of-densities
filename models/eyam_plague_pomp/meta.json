@@ -1,0 +1,63 @@
+{
+  "id": "eyam_plague_pomp",
+  "name": "1666 Eyam Bubonic Plague SIR POMP (Multinomial)",
+  "domain": "epidemiology",
+  "tier": 2,
+  "support": "mixed",
+  "differentiable": false,
+  "pathologies": [
+    "discrete_latents",
+    "hmc_incompatible",
+    "multinomial_multi_output",
+    "nonlinear_markov_dynamics",
+    "non_identifiable_rates"
+  ],
+  "description": "Historical 1666 bubonic plague outbreak in the self-quarantined English village of Eyam (N = 261; Raggett 1982; Ho et al. 2018). All three compartments (Susceptible, Infectious, Removed/Dead) are observed jointly via a 3-category Multinomial likelihood. Contrasts a true discrete-latent chain-binomial POMP (breaking HMC/NUTS completely) against a differentiable stochastic-forcing continuous POMP.",
+  "scaling_knobs": {
+    "T": "Number of post-initial observation intervals (historical Eyam = 7 intervals across 4 months; irregular final step dt=1.0)"
+  },
+  "sources": [
+    {
+      "citation": "Raggett, G. F. (1982). A stochastic model of the Eyam plague. Journal of Applied Statistics, 9(2), 212-225.",
+      "url": "https://doi.org/10.1080/02664768200000021"
+    },
+    {
+      "citation": "Ho, L. S. T., Crawford, F. W., & Suchard, M. A. (2018). Direct likelihood-based inference for discretely observed stochastic compartmental models of general form. Journal of the American Statistical Association, 113(522), 686-698.",
+      "url": "https://doi.org/10.1080/01621459.2017.1319839"
+    },
+    {
+      "citation": "King, A. A., Nguyen, D., & Ionides, E. L. (2016). Statistical inference for partially observed Markov processes via the R package pomp. Journal of Statistical Software, 69(12), 1-43.",
+      "url": "https://doi.org/10.18637/jss.v069.i12"
+    }
+  ],
+  "verification": {
+    "scale": "constrained",
+    "n_test_points": 6,
+    "logdensity_tol": 1e-8,
+    "reference": "Distributions.jl Binomial + Multinomial independent constrained logjoint"
+  },
+  "variants": [
+    {
+      "id": "discrete_chain_binomial",
+      "label": "Discrete Chain-Binomial POMP (Mixed)",
+      "variant_dir": "discrete_chain_binomial",
+      "relation": "canonical",
+      "suites": ["core", "ablation:pomp"],
+      "support": "mixed",
+      "differentiable": false,
+      "pathologies": ["discrete_latents", "hmc_incompatible", "multinomial_multi_output", "hard_support_constraints"],
+      "description": "True mixed discrete-continuous POMP: continuous rates (β, γ, ε) drive discrete Binomial compartment transitions (dN_SI, dN_IR) with exact conservation S+I+R = 261 and 3-category Multinomial observations. Breaks HMC/NUTS completely (requires discrete-continuous MH, Gibbs, or SMC/PMMH)."
+    },
+    {
+      "id": "stochastic_forcing",
+      "label": "Continuous Stochastic-Forcing POMP",
+      "variant_dir": "stochastic_forcing",
+      "relation": "approximation",
+      "suites": ["core", "ablation:pomp"],
+      "support": "continuous",
+      "differentiable": true,
+      "pathologies": ["multinomial_multi_output", "process_noise_funnel", "nonlinear_markov_dynamics"],
+      "description": "Differentiable continuous-latent POMP: a log-transmission random walk log(β_k) drives sub-stepped SIR dynamics observed through a 3-category Multinomial(261, p_k) likelihood over (S_k, I_k, R_k). Exhibits process-noise funneling as σ_β → 0 and strong coupling between β_k and γ."
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "style": "bishop",
+  "width": 540,
+  "height": 325,
+  "plates": [
+    {
+      "id": "plate_t",
+      "ir_plate_id": "plate_1",
+      "label": "k = 1 … T",
+      "x": 95,
+      "y": 118,
+      "w": 350,
+      "h": 182
+    }
+  ],
+  "nodes": [
+    { "id": "beta", "ir_id": "beta", "label": "β", "sub": "", "kind": "latent", "x": 165, "y": 54, "plate": null },
+    { "id": "gamma", "ir_id": "gamma", "label": "γ", "sub": "", "kind": "latent", "x": 285, "y": 54, "plate": null },
+    { "id": "eps", "ir_id": "eps", "label": "ε", "sub": "", "kind": "latent", "x": 468, "y": 254, "plate": null },
+
+    { "id": "dSI", "ir_id": "dSI", "label": "ΔS", "sub": "k", "kind": "latent", "x": 165, "y": 160, "plate": "plate_t" },
+    { "id": "dIR", "ir_id": "dIR", "label": "ΔR", "sub": "k", "kind": "latent", "x": 285, "y": 160, "plate": "plate_t" },
+
+    { "id": "obs_obs_mat", "ir_id": "obs_obs_mat", "label": "y", "sub": "k", "kind": "observed", "x": 225, "y": 254, "plate": "plate_t" },
+    { "id": "N", "ir_id": "N", "label": "N", "sub": "", "kind": "constant", "x": 135, "y": 254, "plate": "plate_t" }
+  ],
+  "edges": [
+    { "from": "beta", "to": "dSI" },
+    { "from": "gamma", "to": "dIR" },
+    { "from": "dSI", "to": "obs_obs_mat" },
+    { "from": "dIR", "to": "obs_obs_mat" },
+    { "from": "eps", "to": "obs_obs_mat" },
+    { "from": "N", "to": "obs_obs_mat" }
+  ],
+  "annotations": [
+    { "x": 270, "y": 18, "text": "Discrete Chain-Binomial SIR POMP: yₖ = (Sₖ, Iₖ, Rₖ) ~ Multinomial(261, pₖ)" }
+  ]
+}

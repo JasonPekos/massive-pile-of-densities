@@ -1,0 +1,483 @@
+{
+  "args": [
+    "obs_mat",
+    "dt",
+    "S0",
+    "I0",
+    "R0",
+    "N"
+  ],
+  "edges": [
+    {
+      "from": "dt",
+      "to": "T"
+    },
+    {
+      "from": "S0",
+      "to": "S"
+    },
+    {
+      "from": "I0",
+      "to": "I_cur"
+    },
+    {
+      "from": "R0",
+      "to": "R"
+    },
+    {
+      "from": "I_cur",
+      "to": "p_si"
+    },
+    {
+      "from": "N",
+      "to": "p_si"
+    },
+    {
+      "from": "beta",
+      "to": "p_si"
+    },
+    {
+      "from": "dt",
+      "to": "p_si"
+    },
+    {
+      "from": "dt",
+      "to": "p_ir"
+    },
+    {
+      "from": "gamma",
+      "to": "p_ir"
+    },
+    {
+      "from": "S",
+      "to": "dSI"
+    },
+    {
+      "from": "p_si",
+      "to": "dSI"
+    },
+    {
+      "from": "I_cur",
+      "to": "dIR"
+    },
+    {
+      "from": "p_ir",
+      "to": "dIR"
+    },
+    {
+      "from": "dSI",
+      "to": "n_si"
+    },
+    {
+      "from": "dIR",
+      "to": "n_ir"
+    },
+    {
+      "from": "n_si",
+      "to": "S_2"
+    },
+    {
+      "from": "n_ir",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "n_si",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "n_ir",
+      "to": "R_2"
+    },
+    {
+      "from": "S_2",
+      "to": "S_traj"
+    },
+    {
+      "from": "I_cur_2",
+      "to": "I_traj"
+    },
+    {
+      "from": "R_2",
+      "to": "R_traj"
+    },
+    {
+      "from": "S_2",
+      "to": "s_pos"
+    },
+    {
+      "from": "I_cur_2",
+      "to": "i_pos"
+    },
+    {
+      "from": "R_2",
+      "to": "r_pos"
+    },
+    {
+      "from": "i_pos",
+      "to": "tot"
+    },
+    {
+      "from": "r_pos",
+      "to": "tot"
+    },
+    {
+      "from": "s_pos",
+      "to": "tot"
+    },
+    {
+      "from": "eps",
+      "to": "probs"
+    },
+    {
+      "from": "i_pos",
+      "to": "probs"
+    },
+    {
+      "from": "r_pos",
+      "to": "probs"
+    },
+    {
+      "from": "s_pos",
+      "to": "probs"
+    },
+    {
+      "from": "tot",
+      "to": "probs"
+    },
+    {
+      "from": "N",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "probs",
+      "to": "obs_obs_mat"
+    }
+  ],
+  "model": "eyam_discrete_pomp",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "dt",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "dt"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "S0",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "S0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "I0",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "I0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "R0",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "R0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "N",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "N"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(1.2, 0.7)",
+      "id": "beta",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "beta"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(0.8, 0.7)",
+      "id": "gamma",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "gamma"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Beta(1.0, 25.0)",
+      "id": "eps",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "eps"
+    },
+    {
+      "direct_parents": [
+        "dt"
+      ],
+      "expr": "length(dt)",
+      "id": "T",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "T"
+    },
+    {
+      "direct_parents": [
+        "S0"
+      ],
+      "expr": "S0",
+      "id": "S",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "S"
+    },
+    {
+      "direct_parents": [
+        "I0"
+      ],
+      "expr": "I0",
+      "id": "I_cur",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "I_cur"
+    },
+    {
+      "direct_parents": [
+        "R0"
+      ],
+      "expr": "R0",
+      "id": "R",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "R"
+    },
+    {
+      "direct_parents": [
+        "I_cur",
+        "N",
+        "beta",
+        "dt"
+      ],
+      "expr": "clamp(1.0 - exp((-beta * I_cur * dt[k]) / N), 1.0e-12, 1.0 - 1.0e-12)",
+      "id": "p_si",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "p_si"
+    },
+    {
+      "direct_parents": [
+        "dt",
+        "gamma"
+      ],
+      "expr": "clamp(1.0 - exp(-gamma * dt[k]), 1.0e-12, 1.0 - 1.0e-12)",
+      "id": "p_ir",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "p_ir"
+    },
+    {
+      "direct_parents": [
+        "S",
+        "p_si"
+      ],
+      "expr": "Binomial(S, p_si)",
+      "id": "dSI",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "dSI"
+    },
+    {
+      "direct_parents": [
+        "I_cur",
+        "p_ir"
+      ],
+      "expr": "Binomial(I_cur, p_ir)",
+      "id": "dIR",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "dIR"
+    },
+    {
+      "direct_parents": [
+        "dSI"
+      ],
+      "expr": "round(Int, dSI[k])",
+      "id": "n_si",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "n_si"
+    },
+    {
+      "direct_parents": [
+        "dIR"
+      ],
+      "expr": "round(Int, dIR[k])",
+      "id": "n_ir",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "n_ir"
+    },
+    {
+      "direct_parents": [
+        "n_si"
+      ],
+      "expr": "S - n_si",
+      "id": "S_2",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "S"
+    },
+    {
+      "direct_parents": [
+        "n_ir",
+        "n_si"
+      ],
+      "expr": "(I_cur + n_si) - n_ir",
+      "id": "I_cur_2",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "I_cur"
+    },
+    {
+      "direct_parents": [
+        "n_ir"
+      ],
+      "expr": "R + n_ir",
+      "id": "R_2",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "R"
+    },
+    {
+      "direct_parents": [
+        "S_2"
+      ],
+      "expr": "S",
+      "id": "S_traj",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "S_traj"
+    },
+    {
+      "direct_parents": [
+        "I_cur_2"
+      ],
+      "expr": "I_cur",
+      "id": "I_traj",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "I_traj"
+    },
+    {
+      "direct_parents": [
+        "R_2"
+      ],
+      "expr": "R",
+      "id": "R_traj",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "R_traj"
+    },
+    {
+      "direct_parents": [
+        "S_2"
+      ],
+      "expr": "max(S, 0)",
+      "id": "s_pos",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "s_pos"
+    },
+    {
+      "direct_parents": [
+        "I_cur_2"
+      ],
+      "expr": "max(I_cur, 0)",
+      "id": "i_pos",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "i_pos"
+    },
+    {
+      "direct_parents": [
+        "R_2"
+      ],
+      "expr": "max(R, 0)",
+      "id": "r_pos",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "r_pos"
+    },
+    {
+      "direct_parents": [
+        "i_pos",
+        "r_pos",
+        "s_pos"
+      ],
+      "expr": "max(s_pos + i_pos + r_pos, 1)",
+      "id": "tot",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "tot"
+    },
+    {
+      "direct_parents": [
+        "eps",
+        "i_pos",
+        "r_pos",
+        "s_pos",
+        "tot"
+      ],
+      "expr": "[(1.0 - eps) * (s_pos / tot) + eps / 3.0, (1.0 - eps) * (i_pos / tot) + eps / 3.0, (1.0 - eps) * (r_pos / tot) + eps / 3.0]",
+      "id": "probs",
+      "kind": "deterministic",
+      "plate_id": "plate_1",
+      "symbol": "probs"
+    },
+    {
+      "direct_parents": [
+        "N",
+        "probs"
+      ],
+      "expr": "Multinomial(N, probs)",
+      "id": "obs_obs_mat",
+      "kind": "observed",
+      "plate_id": "plate_1",
+      "symbol": "obs_obs_mat"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "k",
+      "kind": "for",
+      "label": "for k in 1:T",
+      "parent_plate": null,
+      "range_expr": "1:T"
+    }
+  ],
+  "stochastic_parents": {
+    "beta": [],
+    "dIR": [
+      "gamma"
+    ],
+    "dSI": [
+      "beta"
+    ],
+    "eps": [],
+    "gamma": [],
+    "obs_obs_mat": [
+      "dIR",
+      "dSI",
+      "eps"
+    ]
+  }
+}

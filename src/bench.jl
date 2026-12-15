@@ -202,12 +202,21 @@ function _run_pt_rwmh(vm::VecModel, x0::Vector{Float64}, n_warmup::Int, n_sample
 end
 
 """
-    run_smoke_benchmarks(model::Model; n_warmup=200, n_samples=400, seed=2026)
+    run_smoke_benchmarks(model::Model; differentiable=true, n_warmup=200, n_samples=400, seed=2026)
 
-Run 4 fast reference samplers (`NUTS`, `MALA`, `RWMH`, `PT-RWMH`) on `model`
-and return `(benchmark_dict, nuts_chain)` for the gallery & diagnostics.
+Run fast reference samplers on `model`:
+  - Differentiable continuous targets: `NUTS`, `MALA`, `RWMH`, `PT-RWMH`
+  - Mixed / discrete non-differentiable targets: marks `NUTS` & `MALA` as
+    `"unsupported"` and runs `Prior-IMH` + `Mixed-MH` in `OriginalSpace()`.
 """
-function run_smoke_benchmarks(model::Model; n_warmup::Int=200, n_samples::Int=400, seed::Int=2026)
+function run_smoke_benchmarks(
+    model::Model;
+    differentiable::Bool=true,
+    n_warmup::Int=200,
+    n_samples::Int=400,
+    seed::Int=2026,
+)
+    differentiable || return _run_mixed_smoke_benchmarks(model; n_warmup, n_samples, seed)
     rng = Xoshiro(seed)
     res0 = simulate(model, FromPrior(rng))
     vm = VecModel(model, AutoForwardDiff(); latent_source=FromValues(parameters(res0)))
@@ -347,4 +356,193 @@ function run_smoke_benchmarks(model::Model; n_warmup::Int=200, n_samples::Int=40
         ),
     )
     return bench_dict, nuts_chain
+end
+
+function _flatten_vnt_values(vnt)
+    vals = Float64[]
+    for v in values(vnt)
+        if v isa AbstractArray
+            for x in v
+                push!(vals, Float64(x))
+            end
+        else
+            push!(vals, Float64(v))
+        end
+    end
+    return vals
+end
+
+function _run_mixed_smoke_benchmarks(model::Model; n_warmup::Int=200, n_samples::Int=400, seed::Int=2026)
+    rng = Xoshiro(seed)
+    res0 = simulate(model, FromPrior(rng))
+    p0 = parameters(res0)
+    dim = length(_flatten_vnt_values(p0))
+
+    samplers_out = Dict{String,Any}[
+        Dict(
+            "name" => "NUTS (Wren / ForwardDiff)",
+            "short_name" => "NUTS",
+            "family" => "HMC",
+            "status" => "unsupported",
+            "reason" => "Discrete/non-differentiable latents",
+        ),
+        Dict(
+            "name" => "MALA (Adaptive)",
+            "short_name" => "MALA",
+            "family" => "Gradient",
+            "status" => "unsupported",
+            "reason" => "Requires gradients",
+        ),
+    ]
+
+    # 1. Universal Prior Independence MH (exact acceptance on likelihood ratio log L' - log L)
+    rng_imh = Xoshiro(seed + 10)
+    cur = simulate(model, FromPrior(rng_imh))
+    ll_cur = loglikelihood(cur)
+    lj_cur = logjoint(cur)
+    for _ in 1:n_warmup
+        prop = simulate(model, FromPrior(rng_imh))
+        ll_p = loglikelihood(prop)
+        if isfinite(ll_p) && log(rand(rng_imh)) < (ll_p - ll_cur)
+            cur, ll_cur, lj_cur = prop, ll_p, logjoint(prop)
+        end
+    end
+    draws_imh = Matrix{Float64}(undef, n_samples, dim)
+    lps_imh = Vector{Float64}(undef, n_samples)
+    acc_imh = 0
+    t0 = time_ns()
+    for t in 1:n_samples
+        prop = simulate(model, FromPrior(rng_imh))
+        ll_p = loglikelihood(prop)
+        if isfinite(ll_p) && log(rand(rng_imh)) < (ll_p - ll_cur)
+            cur, ll_cur, lj_cur = prop, ll_p, logjoint(prop)
+            acc_imh += 1
+        end
+        draws_imh[t, :] = _flatten_vnt_values(parameters(cur))
+        lps_imh[t] = lj_cur
+    end
+    el_imh = max((time_ns() - t0) / 1e9, 1e-6)
+    ess_imh = _chain_ess_summary(draws_imh)
+    push!(
+        samplers_out,
+        Dict(
+            "name" => "Prior Independence MH",
+            "short_name" => "Prior-IMH",
+            "family" => "Zero-Order",
+            "n_samples" => n_samples,
+            "elapsed_sec" => round(el_imh; digits=4),
+            "samples_per_sec" => round(n_samples / el_imh; digits=2),
+            "min_ess" => round(ess_imh.min_ess; digits=2),
+            "median_ess" => round(ess_imh.median_ess; digits=2),
+            "ess_per_sec" => round(ess_imh.median_ess / el_imh; digits=2),
+            "accept_rate" => round(acc_imh / n_samples; digits=3),
+            "status" => "ok",
+        ),
+    )
+
+    # 2. Mixed Coordinate-wise MH in OriginalSpace (multiplicative log-RW on positive scalars, ±1/±2 on integer arrays)
+    rng_mmh = Xoshiro(seed + 11)
+    # Start from best of 50 prior draws so chain starts in a reasonable region
+    best_res = simulate(model, FromPrior(rng_mmh))
+    for _ in 1:50
+        cand = simulate(model, FromPrior(rng_mmh))
+        if logjoint(cand) > logjoint(best_res)
+            best_res = cand
+        end
+    end
+    cur_vnt = parameters(best_res)
+    vns = collect(keys(cur_vnt))
+    # Detect which VarNames are discrete integers vs continuous floats (heuristic: check if values are exact integers across 5 prior draws)
+    is_discrete_vn = Dict{Any,Bool}()
+    probe_vnts = [parameters(simulate(model, FromPrior(rng_mmh))) for _ in 1:5]
+    for vn in vns
+        is_discrete_vn[vn] = all(pv -> isinteger(pv[vn]), probe_vnts)
+    end
+    _safe_lj(v) = try
+        Float64(logjoint(model, v))
+    catch err
+        err isa DomainError ? -Inf : rethrow(err)
+    end
+    lj_m = _safe_lj(cur_vnt)
+
+    function _mmh_sweep(vnt, lj)
+        accepted_any = false
+        for vn in vns
+            old_v = Float64(vnt[vn])
+            if is_discrete_vn[vn]
+                prop_v = old_v + rand(rng_mmh, (-2.0, -1.0, 1.0, 2.0))
+                prop_v < 0.0 && continue
+                cand_vnt = Wren.WrenCore.VarNames.setindex!!(deepcopy(vnt), prop_v, vn)
+                lj_p = _safe_lj(cand_vnt)
+                if isfinite(lj_p) && log(rand(rng_mmh)) < (lj_p - lj)
+                    vnt, lj = cand_vnt, lj_p
+                    accepted_any = true
+                end
+            else
+                if old_v > 0.0
+                    prop_v = old_v * exp(0.15 * randn(rng_mmh))
+                    cand_vnt = Wren.WrenCore.VarNames.setindex!!(deepcopy(vnt), prop_v, vn)
+                    lj_p = _safe_lj(cand_vnt)
+                    if isfinite(lj_p) && log(rand(rng_mmh)) < (lj_p - lj + log(prop_v / old_v))
+                        vnt, lj = cand_vnt, lj_p
+                        accepted_any = true
+                    end
+                else
+                    prop_v = old_v + 0.15 * randn(rng_mmh)
+                    cand_vnt = Wren.WrenCore.VarNames.setindex!!(deepcopy(vnt), prop_v, vn)
+                    lj_p = _safe_lj(cand_vnt)
+                    if isfinite(lj_p) && log(rand(rng_mmh)) < (lj_p - lj)
+                        vnt, lj = cand_vnt, lj_p
+                        accepted_any = true
+                    end
+                end
+            end
+        end
+        return vnt, lj, accepted_any
+    end
+
+    for _ in 1:n_warmup
+        cur_vnt, lj_m, _ = _mmh_sweep(cur_vnt, lj_m)
+    end
+    draws_m = Matrix{Float64}(undef, n_samples, dim)
+    lps_m = Vector{Float64}(undef, n_samples)
+    acc_m = 0
+    t0 = time_ns()
+    for t in 1:n_samples
+        cur_vnt, lj_m, acc = _mmh_sweep(cur_vnt, lj_m)
+        acc && (acc_m += 1)
+        draws_m[t, :] = _flatten_vnt_values(cur_vnt)
+        lps_m[t] = lj_m
+    end
+    el_m = max((time_ns() - t0) / 1e9, 1e-6)
+    ess_m = _chain_ess_summary(draws_m)
+    push!(
+        samplers_out,
+        Dict(
+            "name" => "Mixed Coordinate MH",
+            "short_name" => "Mixed-MH",
+            "family" => "Discrete+Cont",
+            "n_samples" => n_samples,
+            "elapsed_sec" => round(el_m; digits=4),
+            "samples_per_sec" => round(n_samples / el_m; digits=2),
+            "min_ess" => round(ess_m.min_ess; digits=2),
+            "median_ess" => round(ess_m.median_ess; digits=2),
+            "ess_per_sec" => round(ess_m.median_ess / el_m; digits=2),
+            "accept_rate" => round(acc_m / n_samples; digits=3),
+            "status" => "ok",
+        ),
+    )
+
+    bench_dict = Dict(
+        "note" => "Mixed discrete-continuous non-differentiable target: gradient samplers (NUTS, MALA) are unsupported. Smoke benchmark ($n_samples sweeps, seed=$seed).",
+        "dimension" => dim,
+        "n_warmup" => n_warmup,
+        "n_samples" => n_samples,
+        "samplers" => samplers_out,
+        "lp_traces" => Dict(
+            "Prior-IMH" => round.(lps_imh[1:min(end, 200)]; digits=3),
+            "Mixed-MH" => round.(lps_m[1:min(end, 200)]; digits=3),
+        ),
+    )
+    return bench_dict, nothing
 end

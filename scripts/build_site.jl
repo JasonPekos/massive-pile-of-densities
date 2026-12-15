@@ -85,10 +85,12 @@ function main()
             bench_path = _bench_path_for(entry)
             nuts_chain = nothing
             bench_data = if force_bench || !isfile(bench_path)
-                # Keep smoke benchmarks brisk for high-D latent GP variants
                 n_warm, n_samp = (entry.problem_id == "birthday_gp" && entry.variant_id != "marginal") ? (80, 140) : (200, 400)
-                println("  -> Running smoke benchmarks (NUTS, MALA, RWMH, PT-RWMH; n=$n_samp)...")
-                bd, chn = Base.invokelatest(run_smoke_benchmarks, entry.model; n_warmup=n_warm, n_samples=n_samp)
+                is_diff = Bool(get(entry.meta, "differentiable", true))
+                println("  -> Running smoke benchmarks (differentiable=$is_diff; n=$n_samp)...")
+                bd, chn = Base.invokelatest(
+                    run_smoke_benchmarks, entry.model; differentiable=is_diff, n_warmup=n_warm, n_samples=n_samp
+                )
                 nuts_chain = chn
                 write(bench_path, JSON.json(bd, 2) * "\n")
                 bd
@@ -236,7 +238,12 @@ function main()
         "problems" => problems_payload,
     )
 
-    json_str = JSON.json(bundle)
+    _sanitize_json(x::Float64) = isfinite(x) ? x : nothing
+    _sanitize_json(x::AbstractVector) = [_sanitize_json(v) for v in x]
+    _sanitize_json(x::AbstractDict) = Dict(k => _sanitize_json(v) for (k, v) in x)
+    _sanitize_json(x) = x
+
+    json_str = JSON.json(_sanitize_json(bundle))
     write(joinpath(site_dir, "data.json"), json_str * "\n")
     write(joinpath(site_dir, "data.js"), "window.__DENSITY_PILE_DATA__ = " * json_str * ";\n")
     n_vars = sum(length(p["variants"]) for p in problems_payload)

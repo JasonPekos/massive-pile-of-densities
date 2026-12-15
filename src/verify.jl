@@ -388,7 +388,12 @@ function verify_model(
 
     # 4. AD gradient consistency (UnconstrainedSpace + OriginalSpace) vs central finite differences
     dim = 0
-    if Bool(get(entry.meta, "differentiable", false))
+    if !Bool(get(entry.meta, "differentiable", false))
+        # Count total scalar latent entries for mixed/discrete targets
+        for v in values(samples[1])
+            dim += v isa AbstractArray ? length(v) : 1
+        end
+    else
         ad_ok = true
         try
             vm_u = VecModel(entry.model, AutoForwardDiff(); latent_source=FromValues(samples[1]))

@@ -1,0 +1,464 @@
+{
+  "args": [
+    "obs_mat",
+    "dt",
+    "S0",
+    "I0",
+    "R0",
+    "N"
+  ],
+  "edges": [
+    {
+      "from": "dt",
+      "to": "T"
+    },
+    {
+      "from": "log_beta1",
+      "to": "log_beta"
+    },
+    {
+      "from": "dt",
+      "to": "log_beta"
+    },
+    {
+      "from": "log_beta",
+      "to": "log_beta"
+    },
+    {
+      "from": "sigma_beta",
+      "to": "log_beta"
+    },
+    {
+      "from": "eps",
+      "to": "T_el"
+    },
+    {
+      "from": "gamma",
+      "to": "T_el"
+    },
+    {
+      "from": "log_beta1",
+      "to": "T_el"
+    },
+    {
+      "from": "sigma_beta",
+      "to": "T_el"
+    },
+    {
+      "from": "S0",
+      "to": "S"
+    },
+    {
+      "from": "T_el",
+      "to": "S"
+    },
+    {
+      "from": "I0",
+      "to": "I_cur"
+    },
+    {
+      "from": "T_el",
+      "to": "I_cur"
+    },
+    {
+      "from": "R0",
+      "to": "R"
+    },
+    {
+      "from": "T_el",
+      "to": "R"
+    },
+    {
+      "from": "I_cur",
+      "to": "S_2"
+    },
+    {
+      "from": "N",
+      "to": "S_2"
+    },
+    {
+      "from": "R",
+      "to": "S_2"
+    },
+    {
+      "from": "dt",
+      "to": "S_2"
+    },
+    {
+      "from": "gamma",
+      "to": "S_2"
+    },
+    {
+      "from": "log_beta",
+      "to": "S_2"
+    },
+    {
+      "from": "N",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "R",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "S_2",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "dt",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "gamma",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "log_beta",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "I_cur_2",
+      "to": "R_2"
+    },
+    {
+      "from": "N",
+      "to": "R_2"
+    },
+    {
+      "from": "S_2",
+      "to": "R_2"
+    },
+    {
+      "from": "dt",
+      "to": "R_2"
+    },
+    {
+      "from": "gamma",
+      "to": "R_2"
+    },
+    {
+      "from": "log_beta",
+      "to": "R_2"
+    },
+    {
+      "from": "S_2",
+      "to": "S_traj"
+    },
+    {
+      "from": "I_cur_2",
+      "to": "I_traj"
+    },
+    {
+      "from": "R_2",
+      "to": "R_traj"
+    },
+    {
+      "from": "I_cur_2",
+      "to": "probs"
+    },
+    {
+      "from": "N",
+      "to": "probs"
+    },
+    {
+      "from": "R_2",
+      "to": "probs"
+    },
+    {
+      "from": "S_2",
+      "to": "probs"
+    },
+    {
+      "from": "eps",
+      "to": "probs"
+    },
+    {
+      "from": "N",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "probs",
+      "to": "obs_obs_mat"
+    }
+  ],
+  "model": "eyam_stochastic_forcing",
+  "nodes": [
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "dt",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "dt"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "S0",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "S0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "I0",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "I0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "R0",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "R0"
+    },
+    {
+      "direct_parents": [],
+      "expr": "arg",
+      "id": "N",
+      "kind": "data",
+      "plate_id": null,
+      "symbol": "N"
+    },
+    {
+      "direct_parents": [],
+      "expr": "LogNormal(0.8, 0.7)",
+      "id": "gamma",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "gamma"
+    },
+    {
+      "direct_parents": [],
+      "expr": "HalfNormal(0.0, 0.6)",
+      "id": "sigma_beta",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "sigma_beta"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Beta(1.0, 25.0)",
+      "id": "eps",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "eps"
+    },
+    {
+      "direct_parents": [
+        "dt"
+      ],
+      "expr": "length(dt)",
+      "id": "T",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "T"
+    },
+    {
+      "direct_parents": [],
+      "expr": "Normal(1.2, 0.7)",
+      "id": "log_beta1",
+      "kind": "latent",
+      "plate_id": null,
+      "symbol": "log_beta1"
+    },
+    {
+      "direct_parents": [
+        "log_beta1",
+        "dt",
+        "log_beta",
+        "sigma_beta"
+      ],
+      "expr": "Normal(log_beta[k - 1], sigma_beta * sqrt(dt[k]))",
+      "id": "log_beta",
+      "kind": "latent",
+      "plate_id": "plate_1",
+      "symbol": "log_beta"
+    },
+    {
+      "direct_parents": [
+        "eps",
+        "gamma",
+        "log_beta1",
+        "sigma_beta"
+      ],
+      "expr": "promote_type(typeof(gamma), typeof(sigma_beta), typeof(eps), typeof(log_beta1))",
+      "id": "T_el",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "T_el"
+    },
+    {
+      "direct_parents": [
+        "S0",
+        "T_el"
+      ],
+      "expr": "convert(T_el, S0)",
+      "id": "S",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "S"
+    },
+    {
+      "direct_parents": [
+        "I0",
+        "T_el"
+      ],
+      "expr": "convert(T_el, I0)",
+      "id": "I_cur",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "I_cur"
+    },
+    {
+      "direct_parents": [
+        "R0",
+        "T_el"
+      ],
+      "expr": "convert(T_el, R0)",
+      "id": "R",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "R"
+    },
+    {
+      "direct_parents": [
+        "I_cur",
+        "N",
+        "R",
+        "dt",
+        "gamma",
+        "log_beta"
+      ],
+      "expr": "_sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)",
+      "id": "S_2",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "S"
+    },
+    {
+      "direct_parents": [
+        "N",
+        "R",
+        "S_2",
+        "dt",
+        "gamma",
+        "log_beta"
+      ],
+      "expr": "_sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)",
+      "id": "I_cur_2",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "I_cur"
+    },
+    {
+      "direct_parents": [
+        "I_cur_2",
+        "N",
+        "S_2",
+        "dt",
+        "gamma",
+        "log_beta"
+      ],
+      "expr": "_sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)",
+      "id": "R_2",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "R"
+    },
+    {
+      "direct_parents": [
+        "S_2"
+      ],
+      "expr": "S",
+      "id": "S_traj",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "S_traj"
+    },
+    {
+      "direct_parents": [
+        "I_cur_2"
+      ],
+      "expr": "I_cur",
+      "id": "I_traj",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "I_traj"
+    },
+    {
+      "direct_parents": [
+        "R_2"
+      ],
+      "expr": "R",
+      "id": "R_traj",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "R_traj"
+    },
+    {
+      "direct_parents": [
+        "I_cur_2",
+        "N",
+        "R_2",
+        "S_2",
+        "eps"
+      ],
+      "expr": "[(1.0 - eps) * (S / N) + eps / 3.0, (1.0 - eps) * (I_cur / N) + eps / 3.0, (1.0 - eps) * (R / N) + eps / 3.0]",
+      "id": "probs",
+      "kind": "deterministic",
+      "plate_id": "plate_2",
+      "symbol": "probs"
+    },
+    {
+      "direct_parents": [
+        "N",
+        "probs"
+      ],
+      "expr": "Multinomial(N, probs)",
+      "id": "obs_obs_mat",
+      "kind": "observed",
+      "plate_id": "plate_2",
+      "symbol": "obs_obs_mat"
+    }
+  ],
+  "plates": [
+    {
+      "id": "plate_1",
+      "index_var": "k",
+      "kind": "for",
+      "label": "for k in 2:T",
+      "parent_plate": null,
+      "range_expr": "2:T"
+    },
+    {
+      "id": "plate_2",
+      "index_var": "k",
+      "kind": "for",
+      "label": "for k in 1:T",
+      "parent_plate": null,
+      "range_expr": "1:T"
+    }
+  ],
+  "stochastic_parents": {
+    "eps": [],
+    "gamma": [],
+    "log_beta": [
+      "log_beta",
+      "log_beta1",
+      "sigma_beta"
+    ],
+    "log_beta1": [],
+    "obs_obs_mat": [
+      "eps",
+      "gamma",
+      "log_beta",
+      "log_beta1",
+      "sigma_beta"
+    ],
+    "sigma_beta": []
+  }
+}

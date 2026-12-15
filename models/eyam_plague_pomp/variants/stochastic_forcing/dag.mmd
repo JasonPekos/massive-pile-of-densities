@@ -1,0 +1,84 @@
+flowchart TD
+    %% Auto-generated from Wren.jl IR for eyam_stochastic_forcing
+    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+
+    dt["dt: arg"]
+    S0["S0: arg"]
+    I0["I0: arg"]
+    R0["R0: arg"]
+    N["N: arg"]
+    gamma(("gamma: LogNormal(0.8, 0.7)"))
+    sigma_beta(("sigma_beta: HalfNormal(0.0, 0.6)"))
+    eps(("eps: Beta(1.0, 25.0)"))
+    T["T: length(dt)"]
+    log_beta1(("log_beta1: Normal(1.2, 0.7)"))
+    T_el["T_el: promote_type(typeof(gamma), typeof(sigma_beta), typeof(..."]
+    S["S: convert(T_el, S0)"]
+    I_cur["I_cur: convert(T_el, I0)"]
+    R["R: convert(T_el, R0)"]
+    subgraph plate_1["for k in 2:T"]
+        log_beta(("log_beta: Normal(log_beta[k - 1], sigma_beta * sqrt(dt[k]))"))
+    end
+    subgraph plate_2["for k in 1:T"]
+        S_2["S_2: _sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma,..."]
+        I_cur_2["I_cur_2: _sir_step_interval(S, I_cur, R, exp(log_beta[k]), ga..."]
+        R_2["R_2: _sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma,..."]
+        S_traj["S_traj: S"]
+        I_traj["I_traj: I_cur"]
+        R_traj["R_traj: R"]
+        probs["probs: [(1.0 - eps) * (S / N) + eps / 3.0, (1.0 - eps) * (I_c..."]
+        obs_obs_mat(["obs_obs_mat: Multinomial(N, probs)"])
+    end
+
+    dt --> T
+    log_beta1 --> log_beta
+    dt --> log_beta
+    log_beta --> log_beta
+    sigma_beta --> log_beta
+    eps --> T_el
+    gamma --> T_el
+    log_beta1 --> T_el
+    sigma_beta --> T_el
+    S0 --> S
+    T_el --> S
+    I0 --> I_cur
+    T_el --> I_cur
+    R0 --> R
+    T_el --> R
+    I_cur --> S_2
+    N --> S_2
+    R --> S_2
+    dt --> S_2
+    gamma --> S_2
+    log_beta --> S_2
+    N --> I_cur_2
+    R --> I_cur_2
+    S_2 --> I_cur_2
+    dt --> I_cur_2
+    gamma --> I_cur_2
+    log_beta --> I_cur_2
+    I_cur_2 --> R_2
+    N --> R_2
+    S_2 --> R_2
+    dt --> R_2
+    gamma --> R_2
+    log_beta --> R_2
+    S_2 --> S_traj
+    I_cur_2 --> I_traj
+    R_2 --> R_traj
+    I_cur_2 --> probs
+    N --> probs
+    R_2 --> probs
+    S_2 --> probs
+    eps --> probs
+    N --> obs_obs_mat
+    probs --> obs_obs_mat
+
+    class gamma,sigma_beta,eps,log_beta1,log_beta latent
+    class obs_obs_mat observed
+    class T,T_el,S,I_cur,R,S_2,I_cur_2,R_2,S_traj,I_traj,R_traj,probs deterministic
+    class dt,S0,I0,R0,N data

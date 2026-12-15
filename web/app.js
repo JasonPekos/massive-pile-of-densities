@@ -5,6 +5,8 @@ const SAMPLER_COLORS = {
   MALA: "#d97706",
   RWMH: "#dc2626",
   "PT-RWMH": "#059669",
+  "Mixed-MH": "#7c3aed",
+  "Prior-IMH": "#0891b2",
 };
 
 function samplerColor(shortName, idx) {
@@ -456,6 +458,56 @@ function renderGPLatentDrawsPlot(viz, { compact = false } = {}) {
   return svg;
 }
 
+function renderSIRMultinomialPlot(viz, { compact = false } = {}) {
+  const W = compact ? 320 : 620;
+  const H = compact ? 140 : 310;
+  const pad = compact
+    ? { l: 24, r: 10, t: 10, b: 16 }
+    : { l: 48, r: 18, t: 22, b: 36 };
+
+  const ts = viz.times;
+  const N = viz.N || 261;
+  const xMin = Math.min(...ts), xMax = Math.max(...ts);
+  const sx = (t) => pad.l + ((t - xMin) / (xMax - xMin || 1)) * (W - pad.l - pad.r);
+  const sy = (y) => H - pad.b - (Math.max(0, Math.min(N, y)) / N) * (H - pad.t - pad.b);
+  const poly = (ys) => ys.map((y, i) => `${sx(ts[i]).toFixed(1)},${sy(y).toFixed(1)}`).join(" ");
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" fill="#fafbfd" stroke="#e2e8f0"/>`;
+
+  // Posterior trajectory draws for all 3 compartments
+  for (const d of viz.S_draws || []) svg += `<polyline fill="none" stroke="#2563eb" stroke-opacity="0.28" stroke-width="1.4" points="${poly(d)}"/>`;
+  for (const d of viz.I_draws || []) svg += `<polyline fill="none" stroke="#dc2626" stroke-opacity="0.32" stroke-width="1.4" points="${poly(d)}"/>`;
+  for (const d of viz.R_draws || []) svg += `<polyline fill="none" stroke="#475569" stroke-opacity="0.28" stroke-width="1.4" points="${poly(d)}"/>`;
+
+  // Observed compartment curves + markers
+  const series = [
+    { ys: viz.S_obs, color: "#2563eb" },
+    { ys: viz.I_obs, color: "#dc2626" },
+    { ys: viz.R_obs, color: "#334155" },
+  ];
+  for (const s of series) {
+    svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${compact ? 1.5 : 2}" stroke-dasharray="3 2" points="${poly(s.ys)}"/>`;
+    for (let i = 0; i < ts.length; i++) {
+      svg += `<circle cx="${sx(ts[i]).toFixed(1)}" cy="${sy(s.ys[i]).toFixed(1)}" r="${compact ? 2.1 : 3.4}" fill="${s.color}" stroke="#fff" stroke-width="0.8"/>`;
+    }
+  }
+
+  if (!compact) {
+    svg += `<g transform="translate(${pad.l + 8}, 14)" font-family="var(--mono)" font-size="10" fill="#334155">
+      <circle cx="0" cy="-3" r="3.2" fill="#2563eb"/><text x="8" y="0">Susceptible (S)</text>
+      <circle cx="116" cy="-3" r="3.2" fill="#dc2626"/><text x="124" y="0">Infectious (I)</text>
+      <circle cx="226" cy="-3" r="3.2" fill="#334155"/><text x="234" y="0">Removed/Dead (R)</text>
+    </g>`;
+    svg += `<text x="${pad.l - 6}" y="${pad.t + 10}" text-anchor="end" font-size="10" fill="#64748b" font-family="var(--mono)">${N}</text>`;
+    svg += `<text x="${pad.l - 6}" y="${H - pad.b}" text-anchor="end" font-size="10" fill="#64748b" font-family="var(--mono)">0</text>`;
+    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">Months since June 18, 1666 (S + I + R = ${N})</text>`;
+    svg += `<text x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">Villagers</text>`;
+  }
+  svg += `</svg>`;
+  return svg;
+}
+
 function renderSlicePlot(slice) {
   if (!slice) return `<p class="bench-note">No log-density slice computed for this model.</p>`;
   const W = 620, H = 295;
@@ -615,6 +667,7 @@ function renderThumb(viz) {
   if (viz.kind === "caterpillar") return renderCaterpillarPlot(viz, { compact: true });
   if (viz.kind === "gp_decomp") return renderGPDecompPlot(viz, { showPrior: true, compact: true });
   if (viz.kind === "gp_latent_draws") return renderGPLatentDrawsPlot(viz, { compact: true });
+  if (viz.kind === "sir_multinomial") return renderSIRMultinomialPlot(viz, { compact: true });
   return "";
 }
 
@@ -731,6 +784,10 @@ function renderVizQuadrant(v) {
       ctrls.innerHTML = "";
       stage.innerHTML = renderGPLatentDrawsPlot(v.viz);
       cap.textContent = "Sampled latent GP trajectories f(t) from Wren.nuts across both in-sample observations and out-of-sample forecast block.";
+    } else if (v.viz?.kind === "sir_multinomial") {
+      ctrls.innerHTML = "";
+      stage.innerHTML = renderSIRMultinomialPlot(v.viz);
+      cap.textContent = `All 3 observed compartments (S, I, R; Multinomial N=${v.viz.N}) with ${v.viz.sampler_label || "posterior"} trajectories overlaid.`;
     } else {
       stage.innerHTML = `<p class="bench-note">No bespoke visualization defined for this variant.</p>`;
       cap.textContent = "";
@@ -786,7 +843,10 @@ function renderCodeQuadrant(p, v) {
 function renderBenchQuadrant(p, v) {
   const legendEl = document.getElementById("sampler-legend");
   const samplers = v.benchmarks?.samplers || [];
-  legendEl.innerHTML = samplers
+  const okSamplers = samplers.filter((s) => s.status === "ok");
+  const unsupSamplers = samplers.filter((s) => s.status !== "ok");
+
+  legendEl.innerHTML = okSamplers
     .map((s, idx) => {
       const col = samplerColor(s.short_name, idx);
       return `<span class="legend-item"><span class="legend-dot" style="background:${col}"></span>${esc(s.short_name)} <span style="color:var(--ink-muted)">(${esc(s.family)})</span></span>`;
@@ -794,7 +854,13 @@ function renderBenchQuadrant(p, v) {
     .join("");
 
   const stage = document.getElementById("dotplot-stage");
-  stage.innerHTML = renderSamplerDotPlot(v.benchmarks, state.logScale);
+  const unsupHtml = unsupSamplers.length
+    ? `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--mono);font-size:0.73rem;color:var(--ink-muted)">
+        <span>Incompatible:</span>
+        ${unsupSamplers.map((s) => `<span class="pill pill-path">${esc(s.short_name)} — ${esc(s.reason || s.status)}</span>`).join("")}
+      </div>`
+    : "";
+  stage.innerHTML = renderSamplerDotPlot(v.benchmarks, state.logScale) + unsupHtml;
   stage.querySelectorAll(".dot-point").forEach((el) => {
     el.addEventListener("mouseenter", (e) => showTooltip(e, el.dataset.tip));
     el.addEventListener("mousemove", (e) => showTooltip(e, el.dataset.tip));
