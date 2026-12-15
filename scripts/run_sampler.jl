@@ -1,7 +1,7 @@
 #!/usr/bin/env julia
 # Incremental sampler benchmark runner for CI & agent PRs:
 # Runs ONE sampler plugin (`samplers/<id>/`) across all compatible models and
-# upserts its result into each model's cached benchmarks.json without re-running
+# upserts its result into each model's cached generated/benchmarks/ file without re-running
 # existing samplers!
 #
 # Usage:
@@ -15,13 +15,9 @@ using DensityPile
 const REPO_ROOT = normpath(joinpath(@__DIR__, ".."))
 
 function _bench_path_for(entry::ModelEntry)
-    if entry.variant_id == "default"
-        return joinpath(entry.problem_dir, "benchmarks.json")
-    else
-        bdir = joinpath(entry.problem_dir, "benchmarks")
-        mkpath(bdir)
-        return joinpath(bdir, "$(entry.variant_id).json")
-    end
+    p = generated_bench_path(entry)
+    mkpath(dirname(p))
+    return p
 end
 
 function main()

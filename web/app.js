@@ -1006,7 +1006,7 @@ function renderBishopDAG(layout, dagIR) {
 
 let mermaidRenderCounter = 0;
 async function renderDagQuadrant(m) {
-  // Default to Raw IR if a model doesn't have a dag_layout.json yet
+  // Default to Raw IR if a model doesn't have a pretty_dag.json yet
   if (state.dagTab === "bishop" && !m.dag_layout) {
     state.dagTab = "mermaid";
   }

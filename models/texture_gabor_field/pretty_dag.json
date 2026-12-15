@@ -1,0 +1,208 @@
+{
+  "edges": [
+    {
+      "from": "amp",
+      "to": "img_pred"
+    },
+    {
+      "from": "freq",
+      "to": "img_pred"
+    },
+    {
+      "from": "theta",
+      "to": "img_pred"
+    },
+    {
+      "from": "phase",
+      "to": "img_pred"
+    },
+    {
+      "from": "cx",
+      "to": "img_pred"
+    },
+    {
+      "from": "cy",
+      "to": "img_pred"
+    },
+    {
+      "from": "scale",
+      "to": "img_pred"
+    },
+    {
+      "from": "mu0",
+      "to": "img_pred"
+    },
+    {
+      "from": "gx",
+      "to": "img_pred"
+    },
+    {
+      "from": "gy",
+      "to": "img_pred"
+    },
+    {
+      "from": "img_pred",
+      "to": "obs_pixels"
+    },
+    {
+      "from": "sigma",
+      "to": "obs_pixels"
+    }
+  ],
+  "height": 335,
+  "nodes": [
+    {
+      "id": "amp",
+      "ir_id": "amp",
+      "kind": "latent",
+      "label": "a",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 78,
+      "y": 58
+    },
+    {
+      "id": "freq",
+      "ir_id": "freq",
+      "kind": "latent",
+      "label": "f",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 166,
+      "y": 58
+    },
+    {
+      "id": "theta",
+      "ir_id": "theta",
+      "kind": "latent",
+      "label": "θ",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 254,
+      "y": 58
+    },
+    {
+      "id": "phase",
+      "ir_id": "phase",
+      "kind": "latent",
+      "label": "φ",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 342,
+      "y": 58
+    },
+    {
+      "id": "cx",
+      "ir_id": "cx",
+      "kind": "latent",
+      "label": "u",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 122,
+      "y": 116
+    },
+    {
+      "id": "cy",
+      "ir_id": "cy",
+      "kind": "latent",
+      "label": "v",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 210,
+      "y": 116
+    },
+    {
+      "id": "scale",
+      "ir_id": "scale",
+      "kind": "latent",
+      "label": "s",
+      "plate": "plate_k",
+      "sub": "k",
+      "x": 298,
+      "y": 116
+    },
+    {
+      "id": "mu0",
+      "ir_id": "mu0",
+      "kind": "latent",
+      "label": "μ",
+      "plate": null,
+      "sub": "0",
+      "x": 492,
+      "y": 116
+    },
+    {
+      "id": "gx",
+      "ir_id": "gx",
+      "kind": "constant",
+      "label": "g",
+      "plate": null,
+      "sub": "x",
+      "x": 92,
+      "y": 196
+    },
+    {
+      "id": "gy",
+      "ir_id": "gy",
+      "kind": "constant",
+      "label": "g",
+      "plate": null,
+      "sub": "y",
+      "x": 146,
+      "y": 196
+    },
+    {
+      "id": "img_pred",
+      "ir_id": "img_pred",
+      "kind": "deterministic",
+      "label": "Î",
+      "plate": null,
+      "sub": "i",
+      "x": 254,
+      "y": 196
+    },
+    {
+      "id": "obs_pixels",
+      "ir_id": "obs_pixels",
+      "kind": "observed",
+      "label": "I",
+      "plate": "plate_pix",
+      "sub": "i",
+      "x": 254,
+      "y": 274
+    },
+    {
+      "id": "sigma",
+      "ir_id": "sigma",
+      "kind": "latent",
+      "label": "σ",
+      "plate": null,
+      "sub": "",
+      "x": 492,
+      "y": 274
+    }
+  ],
+  "plates": [
+    {
+      "h": 134,
+      "id": "plate_k",
+      "ir_plate_id": "plate_1",
+      "label": "k = 1 … K",
+      "w": 394,
+      "x": 28,
+      "y": 22
+    },
+    {
+      "h": 88,
+      "id": "plate_pix",
+      "ir_plate_id": "plate_2",
+      "label": "i = 1 … H·W",
+      "w": 240,
+      "x": 150,
+      "y": 232
+    }
+  ],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 560
+}

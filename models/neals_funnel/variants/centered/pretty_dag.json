@@ -1,0 +1,66 @@
+{
+  "annotations": [
+    {
+      "text": "Centered funnel: xᵢ | v ~ N(0, exp(v/2))",
+      "x": 230,
+      "y": 28
+    }
+  ],
+  "edges": [
+    {
+      "from": "v_sd",
+      "to": "v"
+    },
+    {
+      "from": "v",
+      "to": "x"
+    }
+  ],
+  "height": 270,
+  "nodes": [
+    {
+      "id": "v_sd",
+      "ir_id": "v_sd",
+      "kind": "constant",
+      "label": "σ",
+      "plate": null,
+      "sub": "v",
+      "x": 135,
+      "y": 72
+    },
+    {
+      "id": "v",
+      "ir_id": "v",
+      "kind": "latent",
+      "label": "v",
+      "plate": null,
+      "sub": "",
+      "x": 230,
+      "y": 72
+    },
+    {
+      "id": "x",
+      "ir_id": "x",
+      "kind": "latent",
+      "label": "x",
+      "plate": "plate_d",
+      "sub": "i",
+      "x": 230,
+      "y": 188
+    }
+  ],
+  "plates": [
+    {
+      "h": 92,
+      "id": "plate_d",
+      "ir_plate_id": "plate_1",
+      "label": "i = 1 … D",
+      "w": 180,
+      "x": 140,
+      "y": 146
+    }
+  ],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 460
+}

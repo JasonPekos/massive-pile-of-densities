@@ -2,46 +2,72 @@
 
 A benchmark repository of hard, diverse Bayesian posteriors written in [Wren.jl](https://github.com/JuliaBayes/Wren.jl), with:
 
-1. **Constrained-scale verification** (pre-bijector, no Jacobian) via log-density differences $\Delta \log p(\theta_k, \theta_0)$ against independent reference implementations.
-2. **Companion plated DAGs** (`dag.json` + `dag.mmd`) extracted directly from Wren's probabilistic IR (`model.stmts`), including collapsed stochastic parent sets for factor-aware / PDMP / Gibbs samplers.
-3. **Hard, diverse targets** beyond `posteriordb`'s Stan-friendly GLM bias (astronomy, conditioned SDEs / $h$-transforms, closed-universe procedural textures, etc.).
+1. **Constrained-scale verification** (pre-bijector, no Jacobian) via log-density differences $\Delta \log p(\theta_k, \theta_0)$ against independent reference implementations, plus **exact pushforward proofs** for reparameterization pairs.
+2. **Companion plated DAGs** extracted directly from Wren's probabilistic IR (`model.stmts`), paired with IR-verified Pretty DAGs (`pretty_dag.json`) and collapsed stochastic parent sets for structure-aware / Gibbs / PDMP samplers.
+3. **3-tier sampler plugin interface** (`L0` prior-only, `L1` `LogDensityProblems` black-box, `L2` Wren IR & DAG-aware) with automated sampler correctness CI.
+4. **Hard, diverse targets** beyond `posteriordb`'s Stan-friendly GLM bias (astronomy, conditioned SDEs / $h$-transforms, closed-universe procedural textures, GP decomposition families, discrete-state POMPs).
 
 > **Status:** Early design prototype. Layout, schema, and model conventions are intentionally lightweight so we can iterate before locking them down.
+
+## Provenance & File Ownership
+
+Every file in the repository falls into one of three clear ownership buckets so human reviewers on GitHub can distinguish authored model definitions from LLM presentation layers and CI-computed outputs:
+
+| Ownership | Location / Files | Who Edits It | CI Guarantee |
+| :--- | :--- | :--- | :--- |
+| **User-authored** | `models/<id>/{model.jl, data.json, meta.json}` (and `variants/<v>/model.jl`), `samplers/<id>/{sampler.jl, meta.json}` | Model / sampler author | Schema, constrained $\Delta\log p$ parity, pushforward equivalence, AD finite-diff, sampler correctness |
+| **LLM-authored (CI-verified)** | `models/<id>/[variants/<v>/]pretty_dag.json` (`"provenance": "llm_ir_verified"`), optional `viz.jl` | LLM or human (presentation only) | `pretty_dag.json` is mathematically proven equivalent to Wren IR ($\text{Pa}_{\text{layout}} = \text{Pa}_{\text{IR}}$, exact node kinds & plates) |
+| **Machine / CI-derived** | `generated/dags/**`, `generated/benchmarks/**` (plus gitignored `site/`) | Scripts / GitHub Actions only (never hand-edited; collapsed in GitHub PRs via `.gitattributes`) | Zero-drift check against live Wren IR extraction |
 
 ## Repository Layout
 
 ```text
 massive-pile-of-densities/
-├── Project.toml               # Shared base Julia environment (Wren, Distributions, ForwardDiff, JSON)
+├── Project.toml                   # Shared Julia environment (Wren, Distributions, ForwardDiff, LogDensityProblems, JSON)
+├── .gitattributes                 # Marks generated/** as linguist-generated=true for clean GitHub diffs
 ├── src/
-│   ├── DensityPile.jl         # Core library entrypoint
-│   ├── dag.jl                 # Wren IR (`model.stmts`) -> plated DAG (JSON + Mermaid)
-│   └── verify.jl              # Anti-slop verification harness
+│   ├── DensityPile.jl             # Core library entrypoint
+│   ├── dag.jl                     # Wren IR (`model.stmts`) -> plated DAG (JSON + Mermaid)
+│   ├── dag_layout.jl              # Mathematical equivalence proof for LLM-authored pretty_dag.json
+│   ├── target.jl                  # L0 / L1 (`CountingLogDensity`) / L2 (`WrenTarget`) sampler API
+│   ├── sampler_registry.jl        # Sampler plugin loader & anti-slop correctness suite
+│   ├── bench.jl                   # Multi-sampler benchmarking runner
+│   └── verify.jl                  # Anti-slop model verification harness
 ├── scripts/
-│   ├── build_dags.jl          # Regenerate companion dag.json + dag.mmd for all models
-│   ├── build_site.jl          # Build static Gallery + 2x2 Model Inspector into site/
-│   └── verify_all.jl          # Run full verification suite (also executed in GitHub Actions CI)
-├── web/                       # Static frontend assets (Gallery + 2x2 Inspector UI)
-├── .github/workflows/
-│   ├── ci.yml                 # CI: schema + constrained parity + AD finite-diff + DAG drift checks
-│   └── pages.yml              # GitHub Pages deployment for the gallery
-└── models/
-    └── <model_id>/
-        ├── model.jl           # `@wren` model + `build_model(data)` + `reference_logjoint(params, data)`
-        ├── data.json          # Self-contained structured data (+ optional synthetic ground truth)
-        ├── meta.json          # Taxonomy, pathologies, scaling knobs, citations, verification config
-        ├── dag.json           # Auto-generated plated DAG & stochastic parent map
-        ├── dag.mmd            # Auto-generated Mermaid diagram
-        ├── viz.jl             # (Optional) per-model visualization payload for the gallery
-        └── benchmarks.json    # (Optional) cached sampler benchmark summary (ESS, samples/s, ESS/s)
+│   ├── build_dags.jl              # Regenerate generated/dags/** from Wren IR
+│   ├── verify_all.jl              # Run full model verification suite (CI)
+│   ├── verify_samplers.jl         # Run sampler plugin correctness suite (CI)
+│   ├── run_sampler.jl             # Incrementally benchmark one sampler into generated/benchmarks/
+│   └── build_site.jl              # Build static Gallery + 2x2 Model Inspector into site/
+├── models/                        # USER-AUTHORED (+ LLM-authored pretty_dag.json / viz.jl)
+│   └── <problem_id>/
+│       ├── meta.json              # Taxonomy, pathologies, variants/presets, citations, verification config
+│       ├── data.json              # Self-contained structured data (+ optional synthetic ground truth)
+│       ├── model.jl               # Flat model (`@wren` + `build_model` + `reference_logjoint`)
+│       ├── pretty_dag.json        # [LLM-authored, CI-verified] Bishop-style layout (`provenance: "llm_ir_verified"`)
+│       ├── viz.jl                 # [Optional, LLM/user] Per-model visualization payload for the gallery
+│       └── variants/<v>/          # Multi-variant problems (e.g. centered/noncentered, GP factorizations, POMP states)
+│           ├── model.jl
+│           └── pretty_dag.json
+├── samplers/                      # USER-AUTHORED sampler plugins (L0 / L1 / L2)
+│   └── <sampler_id>/
+│       ├── meta.json              # Level, requirements (gradient/differentiable/discrete), citation
+│       └── sampler.jl             # `run_sampler(target; n_samples, n_warmup, seed, ...)`
+├── generated/                     # MACHINE / CI-DERIVED ONLY (do not edit by hand)
+│   ├── dags/                      # Auto-generated dag.json + dag.mmd mirroring models/
+│   └── benchmarks/                # Cached per-variant sampler benchmark summaries
+├── web/                           # Static frontend assets (Gallery + 2x2 Inspector UI)
+└── .github/workflows/
+    ├── ci.yml                     # CI: verify_all.jl + verify_samplers.jl
+    └── pages.yml                  # GitHub Pages deployment for the gallery
 ```
 
-## Starter Prototype Models
+## Starter Prototype Problems (7 Problems / 14 Variants)
 
-| Model | Domain | Tier | Key Pathologies |
+| Problem | Domain | Tier | Key Pathologies |
 | :--- | :--- | :---: | :--- |
 | `astro_radial_velocity` | Astronomy | 1 | Periodogram aliasing, periodic wrapping, eccentricity funnel, Newton-Raphson Kepler solver |
-| `birthday_gp_fullrank` | Gaussian Processes | 1 | Full-rank $\mathcal{O}(N^3)$ Cholesky quasi-periodic GP, amplitude/lengthscale ridges |
+| `birthday_gp` | Gaussian Processes | 1 | Full-rank $\mathcal{O}(N^3)$ quasi-periodic GP: `marginal`, `function_space`, `weight_space` (`chol`, `in_sample_orth`, `nystrom_orth`) |
 | `eight_schools` | Hierarchical Meta-Analysis | 1 | Centered vs. non-centered small-$\tau$ funnel (exact pushforward verified) |
 | `eyam_plague_pomp` | Epidemiology (POMP) | 2 | 1666 Eyam plague $(S, I, R)$ 3-category Multinomial: discrete chain-binomial (mixed/HMC-incompatible) + continuous stochastic-forcing |
 | `neals_funnel` | Synthetic Geometry | 1 | Centered vs. non-centered 10D funnel (exact pushforward verified; no observations) |
@@ -51,23 +77,30 @@ massive-pile-of-densities/
 ## Quick Start
 
 ```bash
-# Regenerate companion DAGs from Wren IR
+# Regenerate derived DAGs into generated/dags/ from Wren IR
 julia --project=. scripts/build_dags.jl
 
-# Run the full anti-slop verification suite
+# Run the full model anti-slop verification suite (14/14 variants)
 julia --project=. scripts/verify_all.jl
 
+# Run the sampler plugin correctness suite (L0 / L1 / L2)
+julia --project=. scripts/verify_samplers.jl
+
+# Incrementally benchmark a single sampler plugin into generated/benchmarks/
+julia --project=. scripts/run_sampler.jl dag_block_gibbs
+
 # Build the Gallery + 2x2 Model Inspector site (open site/index.html locally)
-julia --project=. scripts/build_site.jl        # reuses cached benchmarks.json
-julia --project=. scripts/build_site.jl --bench # re-runs 4-sampler smoke benchmarks
+julia --project=. scripts/build_site.jl         # reuses cached generated/benchmarks/
+julia --project=. scripts/build_site.jl --bench # re-runs sampler smoke benchmarks
 ```
 
 ## Verification Contract (Anti-Slop CI)
 
-Every model under `models/<id>/` is checked automatically for:
+Every model variant under `models/` is checked automatically for:
 
 1. **`meta_schema`**: required metadata fields, valid tier (`1|2|3`), support class, and citations.
 2. **`prior_and_original_space`**: finite `logprior`, `loglikelihood`, and `logjoint` on seeded prior draws, plus exact round-trip consistency of `logjoint(model, parameters(res))`.
 3. **`constrained_reference_parity`**: compares $\log p_{\text{wren}}(\theta_k) - \log p_{\text{wren}}(\theta_0)$ against an independent `reference_logjoint(params, data)` on the **constrained scale** (`OriginalSpace()`, no bijector / no Jacobian).
-4. **`ad_gradient_fd_check`**: checks `ForwardDiff` gradients against central finite differences in **both** `UnconstrainedSpace()` (verifying Wren's bijectors + log-Jacobians) and `OriginalSpace()`.
-5. **`companion_dag`**: verifies Wren IR extracts a valid DAG and that committed `dag.json` / `dag.mmd` have not drifted.
+4. **`exact_pushforward_equivalence`** (when `exact_equivalence_to` is set): proves $\log p_B(z) = \log p_A(T(z)) + \log|\det J_T(z)|$ up to floating-point precision.
+5. **`ad_gradient_fd_check`** (for differentiable models): checks `ForwardDiff` gradients against central finite differences in **both** `UnconstrainedSpace()` and `OriginalSpace()`.
+6. **`companion_dag` & `pretty_dag_ir_equivalence`**: verifies Wren IR extracts a valid DAG matching `generated/dags/**` (zero drift) and proves `pretty_dag.json` preserves exact stochastic parent sets, node kinds, and plates.

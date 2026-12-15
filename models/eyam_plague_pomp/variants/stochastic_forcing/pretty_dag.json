@@ -1,0 +1,150 @@
+{
+  "annotations": [
+    {
+      "text": "Continuous Stochastic-Forcing SIR POMP (ηₖ = log βₖ)",
+      "x": 276,
+      "y": 16
+    }
+  ],
+  "edges": [
+    {
+      "from": "sigma_beta",
+      "to": "log_beta_2"
+    },
+    {
+      "from": "sigma_beta",
+      "to": "log_beta_T"
+    },
+    {
+      "from": "log_beta1",
+      "to": "log_beta_2"
+    },
+    {
+      "dashed": true,
+      "from": "log_beta_2",
+      "to": "log_beta_T"
+    },
+    {
+      "from": "log_beta1",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "log_beta_2",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "log_beta_T",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "sigma_beta",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "gamma",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "eps",
+      "to": "obs_obs_mat"
+    },
+    {
+      "from": "N",
+      "to": "obs_obs_mat"
+    }
+  ],
+  "ellipses": [
+    {
+      "label": "⋯",
+      "x": 268,
+      "y": 134
+    }
+  ],
+  "height": 335,
+  "nodes": [
+    {
+      "id": "sigma_beta",
+      "ir_id": "sigma_beta",
+      "kind": "latent",
+      "label": "σ",
+      "plate": null,
+      "sub": "β",
+      "x": 255,
+      "y": 48
+    },
+    {
+      "id": "gamma",
+      "ir_id": "gamma",
+      "kind": "latent",
+      "label": "γ",
+      "plate": null,
+      "sub": "",
+      "x": 452,
+      "y": 134
+    },
+    {
+      "id": "eps",
+      "ir_id": "eps",
+      "kind": "latent",
+      "label": "ε",
+      "plate": null,
+      "sub": "",
+      "x": 452,
+      "y": 258
+    },
+    {
+      "id": "log_beta1",
+      "ir_id": "log_beta1",
+      "kind": "latent",
+      "label": "η",
+      "plate": null,
+      "sub": "1",
+      "x": 96,
+      "y": 134
+    },
+    {
+      "id": "log_beta_2",
+      "ir_id": "log_beta",
+      "kind": "latent",
+      "label": "η",
+      "plate": null,
+      "sub": "2",
+      "x": 196,
+      "y": 134
+    },
+    {
+      "id": "log_beta_T",
+      "ir_id": "log_beta",
+      "kind": "latent",
+      "label": "η",
+      "plate": null,
+      "sub": "T",
+      "x": 340,
+      "y": 134
+    },
+    {
+      "id": "obs_obs_mat",
+      "ir_id": "obs_obs_mat",
+      "kind": "observed",
+      "label": "y",
+      "plate": null,
+      "sub": "1:T",
+      "x": 255,
+      "y": 258
+    },
+    {
+      "id": "N",
+      "ir_id": "N",
+      "kind": "constant",
+      "label": "N",
+      "plate": null,
+      "sub": "",
+      "x": 145,
+      "y": 258
+    }
+  ],
+  "plates": [],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 560
+}

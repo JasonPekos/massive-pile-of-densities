@@ -12,7 +12,7 @@
 #   4. Exact pushforward equivalence for `exact_reparameterization` variant pairs:
 #      log p_variant(z) == log p_ref(T(z)) + log|det J_T(z)|.
 #   5. ForwardDiff vs. central finite-difference gradients in BOTH UnconstrainedSpace & OriginalSpace.
-#   6. Wren IR companion DAG extraction, drift check, and Bishop `dag_layout.json` equivalence proof.
+#   6. Wren IR companion DAG extraction, drift check (generated/dags/), and `pretty_dag.json` equivalence proof.
 
 const REQUIRED_META_KEYS = (
     "id",
@@ -45,7 +45,7 @@ struct ModelEntry
     reference_variant::Union{Nothing,String}
     suites::Vector{String}          # e.g. ["core"], ["ablation:gp_decomps"]
     problem_dir::String             # models/<problem_id>
-    variant_dir::String             # directory holding model.jl, dag.json, dag.mmd, dag_layout.json
+    variant_dir::String             # directory holding model.jl and optional pretty_dag.json
     meta::Dict{String,Any}          # merged problem + variant metadata
     problem_meta::Dict{String,Any}  # raw problem-level meta.json
     config::Dict{String,Any}        # variant-specific config dict passed to build_model
@@ -227,6 +227,48 @@ function load_model_entry(problem_dir::AbstractString)
     entries = load_problem_entries(problem_dir)
     return entries[1]
 end
+
+# Canonical path helpers separating AUTHORED source (`models/`) from
+# MACHINE-DERIVED artifacts (`generated/dags/` and `generated/benchmarks/`).
+
+function _repo_root_from_entry(entry::ModelEntry)
+    return normpath(joinpath(entry.problem_dir, "..", ".."))
+end
+
+"""
+    generated_dag_dir(entry::ModelEntry) -> String
+
+Return `generated/dags/<rel_variant_path>` where machine-computed `dag.json`
+and `dag.mmd` live (strictly outside `models/`).
+"""
+function generated_dag_dir(entry::ModelEntry)
+    root = _repo_root_from_entry(entry)
+    rel = relpath(entry.variant_dir, joinpath(root, "models"))
+    return joinpath(root, "generated", "dags", rel)
+end
+
+"""
+    generated_bench_path(entry::ModelEntry) -> String
+
+Return `generated/benchmarks/<problem_id>[/<variant_id>].json` where machine-computed
+sampler benchmark summaries live (strictly outside `models/`).
+"""
+function generated_bench_path(entry::ModelEntry)
+    root = _repo_root_from_entry(entry)
+    if entry.variant_id == "default"
+        return joinpath(root, "generated", "benchmarks", "$(entry.problem_id).json")
+    else
+        return joinpath(root, "generated", "benchmarks", entry.problem_id, "$(entry.variant_id).json")
+    end
+end
+
+"""
+    pretty_dag_path(entry::ModelEntry) -> String
+
+Return the path to the optional LLM-authored, IR-verified `pretty_dag.json`
+for this model/variant.
+"""
+pretty_dag_path(entry::ModelEntry) = joinpath(entry.variant_dir, "pretty_dag.json")
 
 function _central_fd_grad(f, x::AbstractVector{Float64}; eps::Float64=1e-6)
     g = similar(x)
@@ -447,30 +489,31 @@ function verify_model(
             dag_ok = false
         end
         if check_dag_drift
-            dag_json_path = joinpath(entry.variant_dir, "dag.json")
-            dag_mmd_path = joinpath(entry.variant_dir, "dag.mmd")
+            gdir = generated_dag_dir(entry)
+            dag_json_path = joinpath(gdir, "dag.json")
+            dag_mmd_path = joinpath(gdir, "dag.mmd")
             expected_json = JSON.json(dag_to_dict(dag), 2) * "\n"
             expected_mmd = dag_to_mermaid(dag)
             if !isfile(dag_json_path) || !isfile(dag_mmd_path)
-                push!(msgs, "Missing companion dag.json or dag.mmd in $(entry.variant_dir) (run scripts/build_dags.jl)")
+                push!(msgs, "Missing generated dag.json or dag.mmd in $gdir (run scripts/build_dags.jl)")
                 dag_ok = false
             else
                 if JSON.parsefile(dag_json_path) != JSON.parse(expected_json)
-                    push!(msgs, "dag.json in $(entry.variant_dir) is out of sync with Wren IR")
+                    push!(msgs, "generated dag.json in $gdir is out of sync with Wren IR")
                     dag_ok = false
                 end
                 if read(dag_mmd_path, String) != expected_mmd
-                    push!(msgs, "dag.mmd in $(entry.variant_dir) is out of sync with Wren IR")
+                    push!(msgs, "generated dag.mmd in $gdir is out of sync with Wren IR")
                     dag_ok = false
                 end
             end
         end
-        layout_path = joinpath(entry.variant_dir, "dag_layout.json")
+        layout_path = pretty_dag_path(entry)
         if isfile(layout_path)
             layout = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
             layout_ok, layout_msgs = verify_dag_layout(dag, layout)
             append!(msgs, layout_msgs)
-            push!(checks, "dag_layout_ir_equivalence" => layout_ok)
+            push!(checks, "pretty_dag_ir_equivalence" => layout_ok)
         end
     catch err
         push!(msgs, "DAG extraction failed: $(sprint(showerror, err))")

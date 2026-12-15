@@ -1,0 +1,168 @@
+{
+  "annotations": [
+    {
+      "text": "Analytically marginalized full-rank GP (7D)",
+      "x": 280,
+      "y": 20
+    }
+  ],
+  "edges": [
+    {
+      "from": "alpha_trend",
+      "to": "K_obs"
+    },
+    {
+      "from": "ell_trend",
+      "to": "K_obs"
+    },
+    {
+      "from": "alpha_qp",
+      "to": "K_obs"
+    },
+    {
+      "from": "ell_per",
+      "to": "K_obs"
+    },
+    {
+      "from": "ell_decay",
+      "to": "K_obs"
+    },
+    {
+      "from": "sigma",
+      "to": "K_obs"
+    },
+    {
+      "from": "t_obs",
+      "to": "K_obs"
+    },
+    {
+      "from": "period",
+      "to": "K_obs"
+    },
+    {
+      "from": "K_obs",
+      "to": "obs_y_obs"
+    },
+    {
+      "from": "intercept",
+      "to": "obs_y_obs"
+    }
+  ],
+  "height": 310,
+  "nodes": [
+    {
+      "id": "alpha_trend",
+      "ir_id": "alpha_trend",
+      "kind": "latent",
+      "label": "α",
+      "plate": null,
+      "sub": "1",
+      "x": 64,
+      "y": 56
+    },
+    {
+      "id": "ell_trend",
+      "ir_id": "ell_trend",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "1",
+      "x": 144,
+      "y": 56
+    },
+    {
+      "id": "alpha_qp",
+      "ir_id": "alpha_qp",
+      "kind": "latent",
+      "label": "α",
+      "plate": null,
+      "sub": "2",
+      "x": 236,
+      "y": 56
+    },
+    {
+      "id": "ell_per",
+      "ir_id": "ell_per",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "per",
+      "x": 316,
+      "y": 56
+    },
+    {
+      "id": "ell_decay",
+      "ir_id": "ell_decay",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "dec",
+      "x": 396,
+      "y": 56
+    },
+    {
+      "id": "sigma",
+      "ir_id": "sigma",
+      "kind": "latent",
+      "label": "σ",
+      "plate": null,
+      "sub": "",
+      "x": 484,
+      "y": 56
+    },
+    {
+      "id": "t_obs",
+      "ir_id": "t_obs",
+      "kind": "constant",
+      "label": "t",
+      "plate": null,
+      "sub": "obs",
+      "x": 110,
+      "y": 156
+    },
+    {
+      "id": "period",
+      "ir_id": "period",
+      "kind": "constant",
+      "label": "p",
+      "plate": null,
+      "sub": "",
+      "x": 168,
+      "y": 156
+    },
+    {
+      "id": "K_obs",
+      "ir_id": "K_obs",
+      "kind": "deterministic",
+      "label": "K",
+      "plate": null,
+      "sub": "oo",
+      "x": 280,
+      "y": 156
+    },
+    {
+      "id": "intercept",
+      "ir_id": "intercept",
+      "kind": "latent",
+      "label": "μ",
+      "plate": null,
+      "sub": "0",
+      "x": 424,
+      "y": 248
+    },
+    {
+      "id": "obs_y_obs",
+      "ir_id": "obs_y_obs",
+      "kind": "observed",
+      "label": "y",
+      "plate": null,
+      "sub": "1:N",
+      "x": 280,
+      "y": 248
+    }
+  ],
+  "plates": [],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 560
+}

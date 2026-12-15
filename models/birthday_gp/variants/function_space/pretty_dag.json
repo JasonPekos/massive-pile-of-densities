@@ -1,0 +1,178 @@
+{
+  "annotations": [
+    {
+      "text": "Function-space (centered) latent GP with forecast block (T = N_obs + N_fore)",
+      "x": 276,
+      "y": 18
+    }
+  ],
+  "edges": [
+    {
+      "from": "alpha_trend",
+      "to": "f"
+    },
+    {
+      "from": "ell_trend",
+      "to": "f"
+    },
+    {
+      "from": "alpha_qp",
+      "to": "f"
+    },
+    {
+      "from": "ell_per",
+      "to": "f"
+    },
+    {
+      "from": "ell_decay",
+      "to": "f"
+    },
+    {
+      "from": "intercept",
+      "to": "f"
+    },
+    {
+      "from": "t_all",
+      "to": "f"
+    },
+    {
+      "from": "period",
+      "to": "f"
+    },
+    {
+      "from": "f",
+      "to": "obs_y_obs"
+    },
+    {
+      "from": "sigma",
+      "to": "obs_y_obs"
+    }
+  ],
+  "height": 340,
+  "nodes": [
+    {
+      "id": "alpha_trend",
+      "ir_id": "alpha_trend",
+      "kind": "latent",
+      "label": "α",
+      "plate": null,
+      "sub": "1",
+      "x": 64,
+      "y": 54
+    },
+    {
+      "id": "ell_trend",
+      "ir_id": "ell_trend",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "1",
+      "x": 144,
+      "y": 54
+    },
+    {
+      "id": "alpha_qp",
+      "ir_id": "alpha_qp",
+      "kind": "latent",
+      "label": "α",
+      "plate": null,
+      "sub": "2",
+      "x": 232,
+      "y": 54
+    },
+    {
+      "id": "ell_per",
+      "ir_id": "ell_per",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "per",
+      "x": 312,
+      "y": 54
+    },
+    {
+      "id": "ell_decay",
+      "ir_id": "ell_decay",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "dec",
+      "x": 392,
+      "y": 54
+    },
+    {
+      "id": "intercept",
+      "ir_id": "intercept",
+      "kind": "latent",
+      "label": "μ",
+      "plate": null,
+      "sub": "0",
+      "x": 484,
+      "y": 54
+    },
+    {
+      "id": "t_all",
+      "ir_id": "t_all",
+      "kind": "constant",
+      "label": "t",
+      "plate": null,
+      "sub": "1:T",
+      "x": 110,
+      "y": 152
+    },
+    {
+      "id": "period",
+      "ir_id": "period",
+      "kind": "constant",
+      "label": "p",
+      "plate": null,
+      "sub": "",
+      "x": 164,
+      "y": 152
+    },
+    {
+      "id": "f",
+      "ir_id": "f",
+      "kind": "latent",
+      "label": "f",
+      "plate": null,
+      "sub": "1:T",
+      "x": 276,
+      "y": 152
+    },
+    {
+      "id": "obs_y_obs",
+      "ir_id": "obs_y_obs",
+      "kind": "observed",
+      "label": "y",
+      "plate": "plate_obs",
+      "sub": "i",
+      "x": 276,
+      "y": 278
+    },
+    {
+      "id": "sigma",
+      "ir_id": "sigma",
+      "kind": "latent",
+      "label": "σ",
+      "plate": null,
+      "sub": "",
+      "x": 484,
+      "y": 278
+    }
+  ],
+  "plates": [
+    {
+      "h": 88,
+      "id": "plate_obs",
+      "ir_plate_id": "plate_1",
+      "label": "i = 1 … N_obs",
+      "w": 230,
+      "x": 165,
+      "y": 236
+    }
+  ],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 560
+}

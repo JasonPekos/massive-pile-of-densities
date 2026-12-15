@@ -51,13 +51,9 @@ function _generic_viz_fallback(model, seed::Int=999)
 end
 
 function _bench_path_for(entry::ModelEntry)
-    if entry.variant_id == "default"
-        return joinpath(entry.problem_dir, "benchmarks.json")
-    else
-        bdir = joinpath(entry.problem_dir, "benchmarks")
-        mkpath(bdir)
-        return joinpath(bdir, "$(entry.variant_id).json")
-    end
+    p = generated_bench_path(entry)
+    mkpath(dirname(p))
+    return p
 end
 
 function _call_viz_payload(mod::Module, model, data, nuts_chain, config)
@@ -139,16 +135,17 @@ function main()
             end
 
             dag = extract_dag(entry.model)
-            dag_mmd = isfile(joinpath(entry.variant_dir, "dag.mmd")) ?
-                read(joinpath(entry.variant_dir, "dag.mmd"), String) : dag_to_mermaid(dag)
-            dag_dict = isfile(joinpath(entry.variant_dir, "dag.json")) ?
-                JSON.parsefile(joinpath(entry.variant_dir, "dag.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
+            gdir = generated_dag_dir(entry)
+            dag_mmd = isfile(joinpath(gdir, "dag.mmd")) ?
+                read(joinpath(gdir, "dag.mmd"), String) : dag_to_mermaid(dag)
+            dag_dict = isfile(joinpath(gdir, "dag.json")) ?
+                JSON.parsefile(joinpath(gdir, "dag.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
 
-            layout_path = joinpath(entry.variant_dir, "dag_layout.json")
+            layout_path = pretty_dag_path(entry)
             dag_layout = if isfile(layout_path)
                 lay = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
                 ok, lmsgs = verify_dag_layout(dag, lay)
-                ok || error("dag_layout.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
+                ok || error("pretty_dag.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
                 lay
             else
                 nothing

@@ -1,0 +1,201 @@
+{
+  "annotations": [
+    {
+      "text": "Weight-space GP: z ~ N(0, I), f = μ₀ + Φ·z (shared IR across decomps & rotations)",
+      "x": 276,
+      "y": 18
+    }
+  ],
+  "edges": [
+    {
+      "from": "alpha_trend",
+      "to": "Phi"
+    },
+    {
+      "from": "ell_trend",
+      "to": "Phi"
+    },
+    {
+      "from": "alpha_qp",
+      "to": "Phi"
+    },
+    {
+      "from": "ell_per",
+      "to": "Phi"
+    },
+    {
+      "from": "ell_decay",
+      "to": "Phi"
+    },
+    {
+      "from": "t_all",
+      "to": "Phi"
+    },
+    {
+      "from": "Phi",
+      "to": "f"
+    },
+    {
+      "from": "z",
+      "to": "f"
+    },
+    {
+      "from": "intercept",
+      "to": "f"
+    },
+    {
+      "from": "f",
+      "to": "obs_y_obs"
+    },
+    {
+      "from": "sigma",
+      "to": "obs_y_obs"
+    }
+  ],
+  "height": 345,
+  "nodes": [
+    {
+      "id": "alpha_trend",
+      "ir_id": "alpha_trend",
+      "kind": "latent",
+      "label": "α",
+      "plate": null,
+      "sub": "1",
+      "x": 58,
+      "y": 52
+    },
+    {
+      "id": "ell_trend",
+      "ir_id": "ell_trend",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "1",
+      "x": 134,
+      "y": 52
+    },
+    {
+      "id": "alpha_qp",
+      "ir_id": "alpha_qp",
+      "kind": "latent",
+      "label": "α",
+      "plate": null,
+      "sub": "2",
+      "x": 218,
+      "y": 52
+    },
+    {
+      "id": "ell_per",
+      "ir_id": "ell_per",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "per",
+      "x": 294,
+      "y": 52
+    },
+    {
+      "id": "ell_decay",
+      "ir_id": "ell_decay",
+      "kind": "latent",
+      "label": "ℓ",
+      "plate": null,
+      "sub": "dec",
+      "x": 370,
+      "y": 52
+    },
+    {
+      "id": "intercept",
+      "ir_id": "intercept",
+      "kind": "latent",
+      "label": "μ",
+      "plate": null,
+      "sub": "0",
+      "x": 476,
+      "y": 52
+    },
+    {
+      "id": "t_all",
+      "ir_id": "t_all",
+      "kind": "constant",
+      "label": "t",
+      "plate": null,
+      "sub": "1:T",
+      "x": 86,
+      "y": 152
+    },
+    {
+      "id": "Phi",
+      "ir_id": "Phi",
+      "kind": "deterministic",
+      "label": "Φ",
+      "plate": null,
+      "sub": "",
+      "x": 182,
+      "y": 152
+    },
+    {
+      "id": "f",
+      "ir_id": "f",
+      "kind": "deterministic",
+      "label": "f",
+      "plate": null,
+      "sub": "1:T",
+      "x": 286,
+      "y": 152
+    },
+    {
+      "id": "z",
+      "ir_id": "z",
+      "kind": "latent",
+      "label": "z",
+      "plate": "plate_z",
+      "sub": "r",
+      "x": 480,
+      "y": 148
+    },
+    {
+      "id": "obs_y_obs",
+      "ir_id": "obs_y_obs",
+      "kind": "observed",
+      "label": "y",
+      "plate": "plate_obs",
+      "sub": "i",
+      "x": 286,
+      "y": 284
+    },
+    {
+      "id": "sigma",
+      "ir_id": "sigma",
+      "kind": "latent",
+      "label": "σ",
+      "plate": null,
+      "sub": "",
+      "x": 480,
+      "y": 284
+    }
+  ],
+  "plates": [
+    {
+      "h": 84,
+      "id": "plate_z",
+      "ir_plate_id": "plate_1",
+      "label": "r = 1 … R",
+      "w": 112,
+      "x": 428,
+      "y": 110
+    },
+    {
+      "h": 86,
+      "id": "plate_obs",
+      "ir_plate_id": "plate_2",
+      "label": "i = 1 … N_obs",
+      "w": 230,
+      "x": 165,
+      "y": 244
+    }
+  ],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 560
+}

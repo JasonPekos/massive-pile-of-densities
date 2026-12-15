@@ -57,7 +57,7 @@ julia --project=. scripts/verify_samplers.jl
 # 3. Incrementally benchmark a single new sampler plugin across all compatible models
 julia --project=. scripts/run_sampler.jl dag_block_gibbs
 
-# 4. Rebuild this gallery site (reuses cached benchmarks.json by default)
+# 4. Rebuild this gallery site (reuses cached generated/benchmarks/ by default)
 julia --project=. scripts/build_site.jl</code></pre>
       </div>
 
@@ -83,7 +83,8 @@ julia --project=. scripts/build_site.jl</code></pre>
         <ul>
           <li><strong>Constrained-scale parity (pre-bijector, no Jacobian):</strong> Models are verified against independent reference implementations via log-density differences Δlog p(θₖ, θ₀) in <code>OriginalSpace()</code>, avoiding coupling to any single PPL's bijector choices or normalizing constants.</li>
           <li><strong>Exact pushforward proofs:</strong> Paired reparameterizations (centered ↔ non-centered funnels, function-space ↔ weight-space ↔ in-sample orthogonalized GPs) are proven equivalent in CI via change-of-variables log p_B(z) = log p_A(T(z)) + log|det J_T(z)|.</li>
-          <li><strong>IR-verified Pretty DAGs:</strong> Wren's intermediate representation (<code>model.stmts</code>) is the ground truth. Presentation-layer <code>dag_layout.json</code> files are checked in CI to preserve exact stochastic parent sets, plate membership, and node kinds.</li>
+          <li><strong>IR-verified Pretty DAGs:</strong> Wren's intermediate representation (<code>model.stmts</code>) is the ground truth. LLM-authored presentation files (<code>pretty_dag.json</code>, tagged <code>"provenance": "llm_ir_verified"</code>) are checked in CI to preserve exact stochastic parent sets, plate membership, and node kinds.</li>
+          <li><strong>Clean Authored vs. Derived Separation:</strong> User-authored models and samplers live in <code>models/</code> and <code>samplers/</code>; machine/CI-computed DAG exports and benchmark summaries live in <code>generated/</code> (marked <code>linguist-generated=true</code> in <code>.gitattributes</code>).</li>
           <li><strong>Problems vs. Variants vs. Suites:</strong> Each statistical problem gets one Gallery card with a variant switcher inside, while <code>core</code> vs. <code>ablation:*</code> suites prevent combinatorial families (GP decompositions, ODE formulations) from skewing aggregate sampler benchmarks.</li>
         </ul>
       </div>

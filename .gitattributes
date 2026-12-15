@@ -1,0 +1,3 @@
+# Machine- and CI-derived artifacts (collapsed by default in GitHub PR diffs
+# and excluded from GitHub's repository language statistics).
+generated/** linguist-generated=true

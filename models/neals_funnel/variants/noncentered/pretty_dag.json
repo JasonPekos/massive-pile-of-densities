@@ -1,0 +1,80 @@
+{
+  "annotations": [
+    {
+      "text": "Non-centered: v ⊥ zᵢ, xᵢ = exp(v/2)·zᵢ (exact pushforward)",
+      "x": 230,
+      "y": 268
+    }
+  ],
+  "edges": [
+    {
+      "from": "v_sd",
+      "to": "v"
+    },
+    {
+      "from": "v",
+      "to": "x"
+    },
+    {
+      "from": "z",
+      "to": "x"
+    }
+  ],
+  "height": 290,
+  "nodes": [
+    {
+      "id": "v_sd",
+      "ir_id": "v_sd",
+      "kind": "constant",
+      "label": "σ",
+      "plate": null,
+      "sub": "v",
+      "x": 62,
+      "y": 86
+    },
+    {
+      "id": "v",
+      "ir_id": "v",
+      "kind": "latent",
+      "label": "v",
+      "plate": null,
+      "sub": "",
+      "x": 146,
+      "y": 86
+    },
+    {
+      "id": "z",
+      "ir_id": "z",
+      "kind": "latent",
+      "label": "z",
+      "plate": "plate_d",
+      "sub": "i",
+      "x": 318,
+      "y": 86
+    },
+    {
+      "id": "x",
+      "ir_id": "x",
+      "kind": "deterministic",
+      "label": "x",
+      "plate": null,
+      "sub": "i",
+      "x": 232,
+      "y": 212
+    }
+  ],
+  "plates": [
+    {
+      "h": 92,
+      "id": "plate_d",
+      "ir_plate_id": "plate_1",
+      "label": "i = 1 … D",
+      "w": 175,
+      "x": 235,
+      "y": 40
+    }
+  ],
+  "provenance": "llm_ir_verified",
+  "style": "bishop",
+  "width": 460
+}
