@@ -35,7 +35,9 @@ massive-pile-of-densities/
 │   ├── target.jl                  # L0 / L1 (`CountingLogDensity`) / L2 (`WrenTarget`) sampler API
 │   ├── sampler_registry.jl        # Sampler plugin loader & anti-slop correctness suite
 │   ├── bench.jl                   # Multi-sampler benchmarking runner
-│   └── verify.jl                  # Anti-slop model verification harness
+│   ├── models.jl                  # Load problems and variant presets
+│   ├── calibration.jl             # Compare simulated draws with density ratios
+│   └── verify.jl                  # Model tests
 ├── scripts/
 │   ├── build_ir.jl                # Regenerate generated/ir/** from Wren IR
 │   ├── verify_all.jl              # Run full model verification suite (CI)
@@ -98,13 +100,15 @@ julia --project=. scripts/build_site.jl         # reuses cached generated/benchm
 julia --project=. scripts/build_site.jl --bench # re-runs sampler smoke benchmarks
 ```
 
-## Verification Contract (Anti-Slop CI)
+## Model verification
 
-Every model variant under `models/` is checked automatically using **concrete, externally verifiable invariants** (no duplicated manual log-joints):
+`scripts/verify_all.jl` runs a Julia test set for each variant. No posterior samples are needed.
 
-1. **`meta_schema`**: required metadata fields, valid tier (`1|2|3`), support class, suites, and citations.
-2. **`prior_and_original_space`**: finite `logprior`, `loglikelihood`, and `logjoint` on seeded prior draws, plus exact round-trip consistency of `logjoint(model, parameters(res))`.
-3. **`exact_pushforward_equivalence`** (for `exact_reparameterization` pairs): proves $\log p_B(z) = \log p_A(T(z)) + \log|\det J_T(z)|$ up to floating-point precision.
-4. **`ad_forwarddiff_fd` + `ad_mooncake` + `ad_enzyme`** (for differentiable models): cross-checks `ForwardDiff` against central finite differences in both `UnconstrainedSpace()` and `OriginalSpace()`, and runs `Wren.test_ad` for both `AutoMooncake()` and `AutoEnzyme()` against `AutoForwardDiff()`.
-5. **`joint_barker_calibration`** (all continuous & mixed/discrete models): simulates $(\theta, y) \sim p(\theta, y)$ via `decondition(model)`, applies a symmetric perturbation $\theta' \sim q(\cdot \mid \theta)$, and verifies exact Bayes calibration of $r = \sigma(\ell(\theta', y) - \ell(\theta, y))$ via $\mathbb{E}[r(1 - 2r)] = 0$ (zero burn-in, i.i.d. trials).
-6. **`ir_graph` & `dag_ir_equivalence`**: verifies Wren IR extracts a valid graph matching `generated/ir/**` (zero drift) and proves `dag.json` preserves exact stochastic parent sets, node kinds, and plates.
+- Replay prior draws through `logjoint` in the original parameter space. For exact reparameterizations, compare with the reference density including the log Jacobian.
+- For differentiable models, compare ForwardDiff with central differences in both parameter spaces. The full run also checks Mooncake and Enzyme against ForwardDiff.
+- Simulate $(\theta,y)$, condition on the simulated $y$, and check that the log joint is unchanged.
+- Compare the model's metadata and DAG with its declared observations, saved IR and optional layout. Run `scripts/build_ir.jl` to refresh the IR after a model change.
+
+The Barker check asks whether the simulator and density agree. Perturb one latent coordinate symmetrically, holding $y$ fixed. If $r = \sigma(\ell(\theta',y) - \ell(\theta,y))$, the two possible orderings of the pair have probabilities $1-r$ and $r$. Hence $\mathbb{E}[r(1-2r)] = 0$. We check this within four estimated standard errors over 400 draws and require overlap between draws and proposals.
+
+This assumes the model can simulate its joint distribution. A mistake shared by simulation and scoring can pass every check.

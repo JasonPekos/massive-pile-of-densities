@@ -2,6 +2,7 @@ module DensityPile
 
 using JSON
 using Random
+using Test
 using LinearAlgebra
 using ForwardDiff
 using FiniteDiff
@@ -12,10 +13,7 @@ using Enzyme
 using LogDensityProblems
 using Wren
 using Wren.Dists
-using Wren: WrenCore
-using Wren.WrenCore: Model, VecModel, OriginalSpace, UnconstrainedSpace, FromPrior, FromValues,
-    logjoint, logprior, loglikelihood, logjoint_transformed, simulate, parameters,
-    lp, lp_and_grad, vector_parameters, condition, decondition, conditioned, VarName, VarNames
+using Wren.WrenCore: OriginalSpace, conditioned
 
 export ModelEntry,
     DensityTarget,
