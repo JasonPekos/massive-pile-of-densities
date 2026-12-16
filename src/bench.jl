@@ -7,38 +7,11 @@
 
 using Statistics: mean, std, median
 
-function _ess_1d(x::AbstractVector{<:Real})
-    n = length(x)
-    n < 8 && return Float64(n)
-    mu = mean(x)
-    xc = x .- mu
-    v = sum(abs2, xc) / n
-    (v <= 1e-30 || !isfinite(v)) && return 1.0
-
-    max_lag = min(n - 2, 200)
-    rho = Vector{Float64}(undef, max_lag)
-    for k in 1:max_lag
-        s = 0.0
-        @inbounds for i in 1:(n - k)
-            s += xc[i] * xc[i + k]
-        end
-        rho[k] = (s / n) / v
-    end
-
-    tau = 1.0
-    k = 1
-    while k + 1 <= max_lag
-        pair_sum = rho[k] + rho[k + 1]
-        pair_sum <= 0.0 && break
-        tau += 2.0 * pair_sum
-        k += 2
-    end
-    return clamp(n / max(tau, 1.0), 1.0, Float64(n))
-end
-
 function _chain_ess_summary(draws_mat::AbstractMatrix{Float64})
-    d = size(draws_mat, 2)
-    esses = [_ess_1d(@view draws_mat[:, j]) for j in 1:d]
+    n, d = size(draws_mat)
+    n < 8 && return (min_ess=Float64(n), median_ess=Float64(n), max_ess=Float64(n))
+    raw = MCMCDiagnosticTools.ess(reshape(draws_mat, n, 1, d))
+    esses = [isfinite(v) && v > 0 ? clamp(Float64(v), 1.0, Float64(n)) : 1.0 for v in raw]
     return (
         min_ess=minimum(esses),
         median_ess=median(esses),

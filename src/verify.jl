@@ -268,20 +268,7 @@ for this model/variant.
 """
 pretty_dag_path(entry::ModelEntry) = joinpath(entry.variant_dir, "pretty_dag.json")
 
-function _central_fd_grad(f, x::AbstractVector{Float64}; eps::Float64=1e-6)
-    g = similar(x)
-    x_work = copy(x)
-    for i in eachindex(x)
-        h = eps * max(1.0, abs(x[i]))
-        x_work[i] = x[i] + h
-        fp = f(x_work)
-        x_work[i] = x[i] - h
-        fm = f(x_work)
-        x_work[i] = x[i]
-        g[i] = (fp - fm) / (2h)
-    end
-    return g
-end
+_central_fd_grad(f, x::AbstractVector{Float64}) = FiniteDiff.finite_difference_gradient(f, x)
 
 function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
     ok = true
@@ -322,8 +309,6 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
 end
 
 _unwrap_obs(x) = x isa AbstractArray ? collect(x) : x
-
-_logistic(x::Float64) = x >= 0 ? inv(1.0 + exp(-x)) : (ex = exp(x); ex / (1.0 + ex))
 
 function _extract_cond_nt(p_full, cond_keys::Tuple)
     vals = Tuple(_unwrap_obs(p_full[VarName{k}()]) for k in cond_keys)
@@ -437,7 +422,7 @@ function _joint_barker_calibration_check(
         end
 
         d = isfinite(lp1) ? (lp1 - lp0) : -Inf
-        r = _logistic(d)
+        r = logistic(d)
         vs[m] = r * (1.0 - 2.0 * r)
         infos[m] = r * (1.0 - r)
     end
@@ -524,7 +509,7 @@ function _joint_barker_calibration_check_discrete(
         end
 
         d = isfinite(lp1) ? (lp1 - lp0) : -Inf
-        r = _logistic(d)
+        r = logistic(d)
         vs[m] = r * (1.0 - 2.0 * r)
         infos[m] = r * (1.0 - r)
     end

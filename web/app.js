@@ -4,6 +4,7 @@ const SAMPLER_COLORS = {
   NUTS: "#2563eb",
   MALA: "#d97706",
   RWMH: "#dc2626",
+  "Pigeons PT": "#059669",
   "PT-RWMH": "#059669",
   "DAG-Gibbs": "#7c3aed",
   "Prior-IMH": "#0891b2",

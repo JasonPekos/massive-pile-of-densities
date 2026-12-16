@@ -4,6 +4,9 @@ using JSON
 using Random
 using LinearAlgebra
 using ForwardDiff
+using FiniteDiff
+using LogExpFunctions: logistic
+using MCMCDiagnosticTools
 using Mooncake
 using Enzyme
 using LogDensityProblems
