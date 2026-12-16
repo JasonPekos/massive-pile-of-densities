@@ -1,13 +1,4 @@
-# L2 Structure-Aware Sampler: DAG-Ordered Block / Coordinate Metropolis-within-Gibbs
-#
-# Exploits Wren's IR-extracted DAG (`target.dag`, `target.latent_order`,
-# `target.markov_blankets`) to:
-#   1. Schedule updates in topological DAG order (parents -> children).
-#   2. Assign an independent Robbins-Monro adapted proposal scale per IR variable
-#      node (so hyperparameters, scales, and latent vectors adapt independently).
-#   3. Handle scalar continuous, scalar/array discrete (symmetric integer jumps),
-#      and vector continuous blocks (coordinate-wise for small vectors, joint
-#      block MH for large multivariate nodes like MvNormalScale GP latents).
+# Update latent blocks in DAG order, adapting a separate scale for each block.
 
 using Random
 using Wren
