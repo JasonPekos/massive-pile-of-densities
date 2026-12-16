@@ -10,7 +10,7 @@ function viz_payload(model, data::AbstractDict, nuts_chain)
     gt = data["ground_truth"]
 
     t_min, t_max = minimum(t) - 1.5, maximum(t) + 1.5
-    t_grid = collect(range(t_min, t_max; length=220))
+    t_grid = collect(range(t_min, t_max; length=450))
 
     truth_curve = [
         _kepler_rv(

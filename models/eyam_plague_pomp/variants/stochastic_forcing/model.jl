@@ -1,26 +1,41 @@
 # 1666 Eyam Plague — Continuous Stochastic-Forcing SIR POMP (Multinomial)
 #
 # Differentiable continuous-latent POMP where a log-transmission random walk
-# log_beta[1..T] drives sub-stepped SIR dynamics over the 7 historical intervals,
-# observed jointly via a 3-category Multinomial(N, probs) over (S_k, I_k, R_k).
+# log_beta[1..T] drives continuous-time Kermack-McKendrick SIR ODE dynamics
+# solved via OrdinaryDiffEqTsit5.Tsit5() (+ SciMLSensitivity for reverse-mode AD)
+# over the 7 historical intervals, observed jointly via Multinomial(N, probs).
 
 using Wren
 using Wren.Dists
+using OrdinaryDiffEqTsit5
+using SciMLSensitivity
 
-function _sir_step_interval(S, I_cur, R, beta, gamma, dt, N; substeps::Int=8)
-    h = dt / substeps
-    s_c, i_c, r_c = S, I_cur, R
-    for _ in 1:substeps
-        # Smooth discrete-time competing-hazard Euler step preserving S+I+R = N and non-negativity
-        p_si = 1.0 - exp(-beta * max(i_c, 0.0) * h / N)
-        p_ir = 1.0 - exp(-gamma * h)
-        inf_flow = s_c * p_si
-        rem_flow = i_c * p_ir
-        s_c = s_c - inf_flow
-        i_c = i_c + inf_flow - rem_flow
-        r_c = r_c + rem_flow
-    end
-    return s_c, i_c, r_c
+function _sir_ode!(du, u, p, _t)
+    S, I_c, _R = u
+    beta, gamma, N = p
+    S_pos = max(S, zero(S))
+    I_pos = max(I_c, zero(I_c))
+    inf_rate = beta * S_pos * I_pos / N
+    rem_rate = gamma * I_pos
+    du[1] = -inf_rate
+    du[2] = inf_rate - rem_rate
+    du[3] = rem_rate
+    return nothing
+end
+
+function _sir_step_interval(S, I_cur, R, beta, gamma, dt, N)
+    T = promote_type(typeof(S), typeof(I_cur), typeof(R), typeof(beta), typeof(gamma))
+    u0 = T[S, I_cur, R]
+    p = T[beta, gamma, N]
+    dt_T = convert(T, dt)
+    prob = ODEProblem(_sir_ode!, u0, (zero(T), dt_T), p)
+    sol = solve(prob, Tsit5(); saveat=[dt_T], abstol=1e-8, reltol=1e-8)
+    u_end = Array(sol)[:, end]
+    s_p = max(u_end[1], zero(T))
+    i_p = max(u_end[2], zero(T))
+    r_p = max(u_end[3], zero(T))
+    inv_tot = convert(T, N) / (s_p + i_p + r_p)
+    return s_p * inv_tot, i_p * inv_tot, r_p * inv_tot
 end
 
 @wren function eyam_stochastic_forcing(dt, S0, I0, R0, N)

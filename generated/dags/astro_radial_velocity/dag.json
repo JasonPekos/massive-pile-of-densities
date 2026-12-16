@@ -161,7 +161,7 @@
         "omega",
         "t"
       ],
-      "expr": "_kepler_rv.(t, gamma, K, P, e, omega, M0)",
+      "expr": "_kepler_rv_vec(t, gamma, K, P, e, omega, M0)",
       "id": "v_pred",
       "kind": "deterministic",
       "plate_id": null,

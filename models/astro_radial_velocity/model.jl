@@ -6,17 +6,18 @@
 
 using Wren
 using Wren.Dists
+using SimpleNonlinearSolve
+
+_kepler_residual(E, p) = E - p[2] * sin(E) - p[1]
 
 function _solve_kepler(M, e)
-    # 8 fixed Newton-Raphson iterations on E - e*sin(E) = M.
-    # Branchless and smooth for ForwardDiff / Enzyme (accurate to < 1e-14 for e < 0.95).
-    E = M + e * sin(M)
-    for _ in 1:8
-        f = E - e * sin(E) - M
-        fp = 1.0 - e * cos(E)
-        E = E - f / fp
-    end
-    return E
+    # Solve Kepler's equation E - e*sin(E) = M via SimpleNonlinearSolve.SimpleNewtonRaphson.
+    # Passing a mutable 2-vector parameter T[M, e] keeps ForwardDiff, Mooncake, and Enzyme all happy.
+    T = promote_type(typeof(M), typeof(e))
+    E0 = convert(T, M + e * sin(M))
+    prob = NonlinearProblem(_kepler_residual, E0, T[M, e])
+    sol = solve(prob, SimpleNewtonRaphson(); abstol=1e-12, reltol=1e-12)
+    return sol.u
 end
 
 function _kepler_rv(t, gamma, K, P, e, omega, M0)
@@ -32,6 +33,15 @@ function _kepler_rv(t, gamma, K, P, e, omega, M0)
     return gamma + K * (cos_w * cos_nu - sin_w * sin_nu + e * cos_w)
 end
 
+function _kepler_rv_vec(t, gamma, K, P, e, omega, M0)
+    T = promote_type(typeof(gamma), typeof(K), typeof(P), typeof(e), typeof(omega), typeof(M0))
+    out = Vector{T}(undef, length(t))
+    for i in eachindex(t)
+        out[i] = _kepler_rv(t[i], gamma, K, P, e, omega, M0)
+    end
+    return out
+end
+
 @wren function astro_radial_velocity(t, rv_err)
     gamma ~ Normal(0.0, 20.0)
     K ~ HalfNormal(0.0, 50.0)
@@ -43,7 +53,7 @@ end
 
     P = exp(log_P)
     N = length(t)
-    v_pred = _kepler_rv.(t, gamma, K, P, e, omega, M0)
+    v_pred = _kepler_rv_vec(t, gamma, K, P, e, omega, M0)
     total_sd = sqrt.(rv_err .^ 2 .+ sigma_jit^2)
 
     rv = Vector{Float64}(undef, N)

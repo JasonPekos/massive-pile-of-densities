@@ -1,10 +1,13 @@
 # massive-pile-of-densities (Prototype)
 
-A benchmark repository of hard, diverse Bayesian posteriors written in [Wren.jl](https://github.com/JuliaBayes/Wren.jl), with:
+Currently a bit of a slop-pile, but the idea is the construct a benchmark repository of hard, diverse Bayesian posteriors written in [Wren.jl](https://github.com/JuliaBayes/Wren.jl), with:
 
-1. **Externally verifiable, model-agnostic CI** (no hand-written duplicate log-joints): multi-backend AD cross-checks (`ForwardDiff` vs. central FD, `Mooncake`, and `Enzyme`), **exact pushforward proofs** for reparameterization pairs, and exact 2-point **Barker joint-calibration checks** comparing forward `decondition(model)` simulation against `logjoint`.
+1. **Some attempt at externally verifiable, model-agnostic CI**: As an example, multi-backend AD cross-checks (`ForwardDiff` vs. central FD, `Mooncake`, and `Enzyme`), checking pushforwards for different parameterizations of the same model, and checking equivalence between the implied inverse and forward processes. 
+
 2. **Companion plated DAGs** extracted directly from Wren's probabilistic IR (`model.stmts`), paired with IR-verified Pretty DAGs (`pretty_dag.json`) and collapsed stochastic parent sets for structure-aware / Gibbs / PDMP samplers.
-3. **3-tier sampler plugin interface** (`L0` prior-only, `L1` `LogDensityProblems` black-box, `L2` Wren IR & DAG-aware) with automated sampler correctness CI.
+
+3. **3-level sampler plugin interface** (`L0` prior-only, `L1` `LogDensityProblems` black-box, `L2` Wren IR & DAG-aware), with some attempt to catch issues here in CI, as well.
+
 4. **Hard, diverse targets** beyond `posteriordb`'s Stan-friendly GLM bias (astronomy, conditioned SDEs / $h$-transforms, closed-universe procedural textures, GP decomposition families, discrete-state POMPs).
 
 > **Status:** Early design prototype. Layout, schema, and model conventions are intentionally lightweight so we can iterate before locking them down.
@@ -23,7 +26,7 @@ Every file in the repository falls into one of three clear ownership buckets so 
 
 ```text
 massive-pile-of-densities/
-├── Project.toml                   # Shared Julia environment (Wren, Distributions, ForwardDiff, LogDensityProblems, JSON)
+├── Project.toml                   # Shared Julia env (Wren, ForwardDiff, Mooncake, Enzyme, OrdinaryDiffEqTsit5, SciMLSensitivity, SimpleNonlinearSolve)
 ├── .gitattributes                 # Marks generated/** as linguist-generated=true for clean GitHub diffs
 ├── src/
 │   ├── DensityPile.jl             # Core library entrypoint

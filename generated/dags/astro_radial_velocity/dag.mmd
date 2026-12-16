@@ -17,7 +17,7 @@ flowchart TD
     sigma_jit(("sigma_jit: HalfCauchy(0.0, 5.0)"))
     P["P: exp(log_P)"]
     N["N: length(t)"]
-    v_pred["v_pred: _kepler_rv.(t, gamma, K, P, e, omega, M0)"]
+    v_pred["v_pred: _kepler_rv_vec(t, gamma, K, P, e, omega, M0)"]
     total_sd["total_sd: sqrt.(rv_err .^ 2 .+ sigma_jit ^ 2)"]
     subgraph plate_1["@batch i in 1:N"]
         rv(["rv: Normal(v_pred[i], total_sd[i])"])
