@@ -135,17 +135,17 @@ function main()
             end
 
             dag = extract_dag(entry.model)
-            gdir = generated_dag_dir(entry)
-            dag_mmd = isfile(joinpath(gdir, "dag.mmd")) ?
-                read(joinpath(gdir, "dag.mmd"), String) : dag_to_mermaid(dag)
-            dag_dict = isfile(joinpath(gdir, "dag.json")) ?
-                JSON.parsefile(joinpath(gdir, "dag.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
+            gdir = generated_ir_dir(entry)
+            dag_mmd = isfile(joinpath(gdir, "ir.mmd")) ?
+                read(joinpath(gdir, "ir.mmd"), String) : dag_to_mermaid(dag)
+            dag_dict = isfile(joinpath(gdir, "ir.json")) ?
+                JSON.parsefile(joinpath(gdir, "ir.json"); dicttype=Dict{String,Any}) : dag_to_dict(dag)
 
-            layout_path = pretty_dag_path(entry)
+            layout_path = dag_path(entry)
             dag_layout = if isfile(layout_path)
                 lay = JSON.parsefile(layout_path; dicttype=Dict{String,Any})
                 ok, lmsgs = verify_dag_layout(dag, lay)
-                ok || error("pretty_dag.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
+                ok || error("dag.json failed IR equivalence for $(entry.id): $(join(lmsgs, "; "))")
                 lay
             else
                 nothing

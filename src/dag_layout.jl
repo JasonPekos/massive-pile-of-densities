@@ -1,7 +1,7 @@
 # Verified Bishop-Style DAG Layout Equivalence Checker
 #
-# Separates probabilistic SEMANTICS (`generated/dags/.../dag.json`, owned by Wren IR) from
-# pictorial PRESENTATION (`pretty_dag.json`, LLM-authored & CI-verified).
+# Separates probabilistic SEMANTICS (`generated/ir/.../ir.json`, owned by Wren IR) from
+# pictorial PRESENTATION (`dag.json`, LLM-authored & CI-verified).
 #
 # Guarantees checked in CI:
 #   1. Bijection on stochastic/observed/factor nodes (allowing unrolling ONLY for
@@ -40,7 +40,7 @@ end
 """
     verify_dag_layout(dag::ModelDAG, layout::AbstractDict) -> (ok::Bool, messages::Vector{String})
 
-Prove that a presentation-layer `pretty_dag.json` is graphically equivalent to the
+Prove that a presentation-layer `dag.json` is graphically equivalent to the
 ground-truth Wren IR `ModelDAG`, and satisfies plate & non-overlap invariants.
 """
 function verify_dag_layout(dag::ModelDAG, layout::AbstractDict)

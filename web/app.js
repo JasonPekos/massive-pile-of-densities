@@ -1007,7 +1007,7 @@ function renderBishopDAG(layout, dagIR) {
 
 let mermaidRenderCounter = 0;
 async function renderDagQuadrant(m) {
-  // Default to Raw IR if a model doesn't have a pretty_dag.json yet
+  // Default to Raw IR if a model doesn't have a dag.json yet
   if (state.dagTab === "bishop" && !m.dag_layout) {
     state.dagTab = "mermaid";
   }
@@ -1026,7 +1026,7 @@ async function renderDagQuadrant(m) {
       el.addEventListener("mousemove", (e) => showTooltip(e, el.dataset.tip));
       el.addEventListener("mouseleave", hideTooltip);
     });
-    foot.innerHTML = `<span class="pill pill-tier" style="margin-right:6px">✓ IR-verified</span> Pretty DAG proven equivalent to Wren IR (Pa_layout = Pa_IR). Hover any node for IR details.`;
+    foot.innerHTML = `<span class="pill pill-tier" style="margin-right:6px">✓ IR-verified</span> DAG proven equivalent to Wren IR (Pa_layout = Pa_IR). Hover any node for IR details.`;
   } else if (state.dagTab === "mermaid") {
     zoomCtrls.classList.remove("hidden");
     const nNodes = m.dag?.nodes?.length ?? 0;
