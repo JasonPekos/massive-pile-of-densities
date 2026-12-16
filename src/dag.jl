@@ -1,9 +1,3 @@
-# Wren IR -> Companion Plated DAG extractor
-#
-# Walks `model.stmts` (`WrenCore.Expressions.AbstractWrenExpr`) to build a
-# compact plated directed acyclic graph (JSON + Mermaid) alongside transitive
-# stochastic parent sets (useful for Gibbs / PDMP / factor-graph samplers).
-
 const WX = WrenCore.Expressions
 
 struct DAGPlate
@@ -33,449 +27,247 @@ struct ModelDAG
     stochastic_parents::Dict{String,Vector{String}}
 end
 
-# Strip LineNumberNodes and render a clean compact string for expressions.
+const ExprLike = Union{Expr,WX.WrenExpr}
+
 _clean_expr(x) = x
-_clean_expr(x::LineNumberNode) = nothing
-function _clean_expr(x::Expr)
-    args = Any[_clean_expr(a) for a in x.args if !(a isa LineNumberNode)]
-    return Expr(x.head, args...)
-end
-function _clean_expr(x::WX.WrenExpr)
-    args = Any[_clean_expr(a) for a in x.args if !(a isa LineNumberNode)]
-    return Expr(x.head, args...)
-end
+_clean_expr(x::ExprLike) = Expr(x.head, (_clean_expr(a) for a in x.args if !(a isa LineNumberNode))...)
 _expr_str(x) = replace(strip(string(_clean_expr(x))), r"\s+" => " ")
 
-# Collect all symbols referenced anywhere inside an AST/WrenExpr.
-function _collect_symbols!(out::Set{Symbol}, x)
+# Ignore function names, keyword names and fields, but follow broadcast arguments.
+_collect_symbols!(out, x) = out
+_collect_symbols!(out, x::Symbol) = push!(out, x)
+_collect_symbols!(out, x::WX.OtherStatement) = _collect_symbols!(out, x.expr)
+function _collect_symbols!(out, x::ExprLike)
+    args = x.args
+    if x.head in (:call, :kw, :macrocall)
+        args = args[2:end]
+    elseif x.head == :.
+        broadcast = length(args) > 1 && args[2] isa ExprLike && args[2].head == :tuple
+        return _collect_symbols!(out, broadcast ? args[2] : args[1])
+    end
+    for arg in args
+        _collect_symbols!(out, arg)
+    end
     return out
 end
-_collect_symbols!(out::Set{Symbol}, ::QuoteNode) = out
-_collect_symbols!(out::Set{Symbol}, ::LineNumberNode) = out
-function _collect_symbols!(out::Set{Symbol}, s::Symbol)
-    push!(out, s)
-    return out
+
+_top_level_symbol(x::Symbol) = x
+_top_level_symbol(x::ExprLike) = x.head in (:ref, :.) ? _top_level_symbol(x.args[1]) : Symbol(x)
+
+function _assigned_symbols(lhs)
+    lhs isa Symbol && return (lhs,)
+    lhs isa ExprLike || return ()
+    lhs.head == :tuple && return filter(x -> x isa Symbol, lhs.args)
+    lhs.head in (:ref, :.) && return (_top_level_symbol(lhs),)
+    return ()
 end
-function _collect_symbols!(out::Set{Symbol}, ex::Union{Expr,WX.WrenExpr})
-    if ex.head === :call
-        # Skip function name in f(a, b) unless it is itself a variable; keep args.
-        for a in ex.args[2:end]
-            _collect_symbols!(out, a)
+
+Base.@kwdef struct _DAGBuilder
+    conditioned::Tuple
+    nodes::Vector{DAGNode} = DAGNode[]
+    plates::Vector{DAGPlate} = DAGPlate[]
+    latest::Dict{Symbol,Int} = Dict()
+    counts::Dict{Symbol,Int} = Dict()
+    loop_vars::Set{Symbol} = Set()
+end
+
+function _record!(b, sym, kind, expr, plate, used; indexed=false)
+    parents = [b.nodes[b.latest[s]].id for s in sort!(collect(used))
+               if haskey(b.latest, s) && s ∉ b.loop_vars]
+
+    # Indexed writes share one node, including a chain's dependence on its previous state.
+    if indexed && haskey(b.latest, sym)
+        i = b.latest[sym]
+        old = b.nodes[i]
+        if old.kind != "deterministic"
+            kind = old.kind
+            expr = "$(old.expr); $expr"
         end
-    elseif ex.head === :kw || ex.head === :macrocall
-        for a in ex.args[2:end]
-            _collect_symbols!(out, a)
-        end
-    elseif ex.head === :.
-        if length(ex.args) >= 2 &&
-           (ex.args[2] isa Expr || ex.args[2] isa WX.WrenExpr) &&
-           ex.args[2].head === :tuple
-            # Broadcast call f.(a, b, ...) -> collect arguments, skip function name
-            _collect_symbols!(out, ex.args[2])
-        else
-            # Property access x.field -> collect receiver only
-            _collect_symbols!(out, ex.args[1])
-        end
+        plate = isnothing(old.plate_id) ? plate : old.plate_id
+        parents = union(old.direct_parents, parents)
+        b.nodes[i] = DAGNode(old.id, sym, kind, expr, plate, parents)
     else
-        for a in ex.args
-            _collect_symbols!(out, a)
+        n = b.counts[sym] = get(b.counts, sym, 0) + 1
+        id = n == 1 ? string(sym) : "$(sym)_$n"
+        push!(b.nodes, DAGNode(id, sym, kind, expr, plate, parents))
+        b.latest[sym] = length(b.nodes)
+    end
+end
+
+function _plate!(b, kind, index, range, parent)
+    if kind == "iid"
+        for p in b.plates
+            p.kind == "iid" && p.parent_plate == parent && p.range_expr == range && return p.id
         end
+        label = "iid ($range)"
+    else
+        prefix = kind == "batch" ? "@batch" : "for"
+        label = "$prefix $index in $range"
     end
-    return out
-end
-_collect_symbols!(out::Set{Symbol}, s::WX.OtherStatement) = _collect_symbols!(out, s.expr)
-
-function _used_symbols(x)
-    s = Set{Symbol}()
-    _collect_symbols!(s, x)
-    return s
-end
-
-_top_level_symbol(s::Symbol) = s
-function _top_level_symbol(ex::Union{Expr,WX.WrenExpr})
-    (ex.head === :ref || ex.head === :.) && return _top_level_symbol(ex.args[1])
-    return Symbol(ex)
-end
-
-function _lhs_symbols(lhs)
-    lhs isa Symbol && return Symbol[lhs]
-    if (lhs isa Expr || lhs isa WX.WrenExpr) && lhs.head === :tuple
-        return Symbol[a for a in lhs.args if a isa Symbol]
-    elseif (lhs isa Expr || lhs isa WX.WrenExpr) && (lhs.head === :ref || lhs.head === :.)
-        return Symbol[_top_level_symbol(lhs)]
-    end
-    return Symbol[]
-end
-
-mutable struct _DAGBuilder
-    conditioned::Set{Symbol}
-    plates::Vector{DAGPlate}
-    nodes::Vector{DAGNode}
-    # Map Julia variable symbol -> latest node id in scope
-    sym_to_id::Dict{Symbol,String}
-    # Loop indices currently in scope (ignored as stochastic parents)
-    loop_vars::Set{Symbol}
-    node_counts::Dict{String,Int}
-    plate_counter::Int
-    factor_counter::Int
-end
-
-function _fresh_id!(b::_DAGBuilder, base::String)
-    n = get(b.node_counts, base, 0) + 1
-    b.node_counts[base] = n
-    return n == 1 ? base : "$(base)_$(n)"
-end
-
-function _resolve_parents(b::_DAGBuilder, syms::Set{Symbol}; exclude::Set{Symbol}=Set{Symbol}())
-    parents = String[]
-    seen = Set{String}()
-    for s in sort!(collect(syms))
-        (s in b.loop_vars || s in exclude) && continue
-        id = get(b.sym_to_id, s, nothing)
-        if id !== nothing && !(id in seen)
-            push!(parents, id)
-            push!(seen, id)
-        end
-    end
-    return parents
-end
-
-function _add_or_update_node!(
-    b::_DAGBuilder,
-    sym::Symbol,
-    kind::String,
-    expr_str::String,
-    plate_id::Union{Nothing,String},
-    parents::Vector{String},
-    is_indexed::Bool,
-)
-    # If writing into an already-created indexed array variable (e.g. x[k] ~ ... inside a loop),
-    # merge dependencies into the existing variable node (allowing self-dependency for Markov chains
-    # represented as an edge recorded separately, or avoiding duplicate array nodes).
-    if is_indexed && haskey(b.sym_to_id, sym)
-        existing_id = b.sym_to_id[sym]
-        idx = findfirst(n -> n.id == existing_id, b.nodes)
-        if idx !== nothing
-            old = b.nodes[idx]
-            merged_parents = unique(vcat(old.direct_parents, parents))
-            new_kind = old.kind == "deterministic" ? kind : old.kind
-            new_plate = old.plate_id === nothing ? plate_id : old.plate_id
-            new_expr = old.kind == "deterministic" ? expr_str : "$(old.expr); $(expr_str)"
-            b.nodes[idx] = DAGNode(old.id, old.symbol, new_kind, new_expr, new_plate, merged_parents)
-            return existing_id
-        end
-    end
-
-    id = _fresh_id!(b, String(sym))
-    push!(b.nodes, DAGNode(id, sym, kind, expr_str, plate_id, parents))
-    b.sym_to_id[sym] = id
+    id = "plate_$(length(b.plates) + 1)"
+    push!(b.plates, DAGPlate(id, label, string(index), range, kind, parent))
     return id
 end
 
-function _walk_stmt!(b::_DAGBuilder, stmt, plate_id::Union{Nothing,String})
-    stmt isa LineNumberNode && return nothing
+function _loop!(b, kind, index, range, body, parent)
+    plate = _plate!(b, kind, index, _expr_str(range), parent)
+    push!(b.loop_vars, index)
+    _walk!(b, body, plate)
+    delete!(b.loop_vars, index)
+end
 
-    if stmt isa WX.Sample
-        sym = stmt.lhs_top_level_symbol
-        is_indexed = !(stmt.lhs isa Symbol)
-        kind = (sym in b.conditioned) ? "observed" : "latent"
-        used = _used_symbols(stmt.rhs)
-        if is_indexed
-            # Include index expressions on LHS (e.g. y[idx[i]]) without treating lhs root as self-parent unless RHS uses it
-            for a in (stmt.lhs isa Expr || stmt.lhs isa WX.WrenExpr ? stmt.lhs.args[2:end] : Any[])
-                _collect_symbols!(used, a)
+function _walk!(b, stmt, plate)
+    if stmt isa WX.Sample || stmt isa WX.Observe
+        lhs = stmt.lhs
+        sym = _top_level_symbol(lhs)
+        indexed = !(lhs isa Symbol)
+        used = _collect_symbols!(Set{Symbol}(), stmt.rhs)
+        if stmt isa WX.Observe
+            delete!(used, sym)
+            if haskey(b.latest, sym) && b.nodes[b.latest[sym]].kind == "data"
+                sym = Symbol("obs_", sym)
             end
-        end
-        parents = _resolve_parents(b, used)
-        _add_or_update_node!(b, sym, kind, _expr_str(stmt.rhs), plate_id, parents, is_indexed)
-
-    elseif stmt isa WX.Observe
-        sym = _top_level_symbol(stmt.lhs)
-        is_indexed = !(stmt.lhs isa Symbol)
-        used = _used_symbols(stmt.rhs)
-        # Observed nodes may also reference an input data symbol on LHS (e.g. `@observe y[i] ~ Normal(...)`)
-        # We create a dedicated observed node distinct from any raw arg node if needed.
-        parents = _resolve_parents(b, used; exclude=Set([sym]))
-        # Avoid merging observed variable into an earlier `data` argument node: give it `obs_<sym>` if `sym` is a data arg
-        existing_id = get(b.sym_to_id, sym, nothing)
-        is_data_arg = existing_id !== nothing && any(n -> n.id == existing_id && n.kind == "data", b.nodes)
-        obs_sym = is_data_arg ? Symbol("obs_", sym) : sym
-        _add_or_update_node!(b, obs_sym, "observed", _expr_str(stmt.rhs), plate_id, parents, is_indexed)
-
-    elseif stmt isa WX.IID
-        sz = _expr_str(stmt.size)
-        # Coalesce sibling `iid` plates that share the same parent plate and size expression
-        existing = findfirst(
-            p -> p.kind == "iid" && p.range_expr == sz && p.parent_plate == plate_id,
-            b.plates,
-        )
-        pid = if existing !== nothing
-            b.plates[existing].id
+            kind = "observed"
         else
-            b.plate_counter += 1
-            new_pid = "plate_$(b.plate_counter)"
-            push!(b.plates, DAGPlate(new_pid, "iid ($sz)", "iid", sz, "iid", plate_id))
-            new_pid
-        end
-        _walk_stmt!(b, stmt.tilde, pid)
-
-    elseif stmt isa WX.Batch
-        b.plate_counter += 1
-        pid = "plate_$(b.plate_counter)"
-        rng_str = _expr_str(stmt.loop_iters)
-        idx_str = String(stmt.loop_idx)
-        push!(b.plates, DAGPlate(pid, "@batch $idx_str in $rng_str", idx_str, rng_str, "batch", plate_id))
-        push!(b.loop_vars, stmt.loop_idx)
-        _walk_stmt!(b, stmt.body, pid)
-        delete!(b.loop_vars, stmt.loop_idx)
-
-    elseif stmt isa WX.AddLogLikelihood
-        b.factor_counter += 1
-        fname = Symbol("factor_", b.factor_counter)
-        parents = _resolve_parents(b, _used_symbols(stmt.expr))
-        _add_or_update_node!(b, fname, "factor", _expr_str(stmt.expr), plate_id, parents, false)
-
-    elseif stmt isa WX.TrackedQuantity
-        parents = _resolve_parents(b, _used_symbols(stmt.expr))
-        _add_or_update_node!(b, stmt.name, "deterministic", _expr_str(stmt.expr), plate_id, parents, false)
-
-    elseif stmt isa WX.ReturnStatement
-        return nothing
-
-    elseif stmt isa WX.OtherStatement
-        _walk_expr!(b, stmt.expr, plate_id)
-
-    elseif stmt isa WX.WrenExpr || stmt isa Expr
-        _walk_expr!(b, stmt, plate_id)
-    end
-    return nothing
-end
-
-function _walk_expr!(b::_DAGBuilder, ex, plate_id::Union{Nothing,String})
-    (ex isa Expr || ex isa WX.WrenExpr) || return nothing
-
-    if ex.head === :block
-        for sub in ex.args
-            _walk_stmt!(b, sub, plate_id)
-        end
-    elseif ex.head === :(=) || ex.head === :(+=) || ex.head === :(-=) || ex.head === :(*=) || ex.head === :(/=)
-        lhs, rhs = ex.args[1], ex.args[2]
-        rhs_syms = _used_symbols(rhs)
-        lhs_syms = _lhs_symbols(lhs)
-        is_indexed = (lhs isa Expr || lhs isa WX.WrenExpr) && lhs.head === :ref
-        for sym in lhs_syms
-            # Skip preallocation boilerplate like `x = Vector{T}(undef, M)` so the variable's
-            # true stochastic node owns the symbol.
-            rhs_s = _expr_str(rhs)
-            if occursin("undef", rhs_s) && !is_indexed
-                continue
-            end
-            parents = _resolve_parents(b, rhs_syms; exclude=Set([sym]))
-            _add_or_update_node!(b, sym, "deterministic", rhs_s, plate_id, parents, is_indexed)
-        end
-    elseif ex.head === :for
-        iter_spec, body = ex.args[1], ex.args[2]
-        idx_sym = nothing
-        rng_str = _expr_str(iter_spec)
-        if (iter_spec isa Expr || iter_spec isa WX.WrenExpr) && iter_spec.head === :(=) && iter_spec.args[1] isa Symbol
-            idx_sym = iter_spec.args[1]
-            rng_str = _expr_str(iter_spec.args[2])
-        end
-        b.plate_counter += 1
-        pid = "plate_$(b.plate_counter)"
-        idx_str = idx_sym === nothing ? "?" : String(idx_sym)
-        push!(b.plates, DAGPlate(pid, "for $idx_str in $rng_str", idx_str, rng_str, "for", plate_id))
-        idx_sym !== nothing && push!(b.loop_vars, idx_sym)
-        _walk_stmt!(b, body, pid)
-        idx_sym !== nothing && delete!(b.loop_vars, idx_sym)
-    elseif ex.head === :if
-        for sub in ex.args[2:end]
-            _walk_stmt!(b, sub, plate_id)
-        end
-    else
-        for sub in ex.args
-            if sub isa WX.AbstractWrenExpr
-                _walk_stmt!(b, sub, plate_id)
-            end
-        end
-    end
-    return nothing
-end
-
-"""
-    extract_dag(model::WrenCore.Model) -> ModelDAG
-
-Walk `model.stmts` (Wren's probabilistic IR) and build a companion plated DAG,
-including direct edges and collapsed stochastic parent sets.
-"""
-function extract_dag(model::Model)
-    arg_syms = collect(Symbol, keys(model.args))
-    b = _DAGBuilder(
-        Set{Symbol}(keys(model.conditioned)),
-        DAGPlate[],
-        DAGNode[],
-        Dict{Symbol,String}(),
-        Set{Symbol}(),
-        Dict{String,Int}(),
-        0,
-        0,
-    )
-
-    # Register model arguments as data nodes
-    for a in arg_syms
-        id = _fresh_id!(b, String(a))
-        push!(b.nodes, DAGNode(id, a, "data", "arg", nothing, String[]))
-        b.sym_to_id[a] = id
-    end
-
-    for stmt in model.stmts
-        _walk_stmt!(b, stmt, nothing)
-    end
-
-    # Prune data nodes that have no children in the graph (keeps diagrams uncluttered)
-    referenced = Set{String}()
-    for n in b.nodes
-        for p in n.direct_parents
-            push!(referenced, p)
-        end
-    end
-    kept_nodes = [n for n in b.nodes if n.kind != "data" || (n.id in referenced)]
-    kept_ids = Set(n.id for n in kept_nodes)
-
-    edges = Tuple{String,String}[]
-    for n in kept_nodes
-        for p in n.direct_parents
-            p in kept_ids && push!(edges, (p, n.id))
-        end
-    end
-
-    # Compute transitive stochastic parents (collapsing through deterministic nodes)
-    node_by_id = Dict(n.id => n for n in kept_nodes)
-    stoch_parents = Dict{String,Vector{String}}()
-    for n in kept_nodes
-        n.kind in ("latent", "observed", "factor") || continue
-        found = Set{String}()
-        visited = Set{String}()
-        stack = copy(n.direct_parents)
-        while !isempty(stack)
-            pid = pop!(stack)
-            pid in visited && continue
-            push!(visited, pid)
-            pnode = get(node_by_id, pid, nothing)
-            pnode === nothing && continue
-            if pnode.kind == "latent"
-                push!(found, pid)
-            elseif pnode.kind == "deterministic"
-                for gp in pnode.direct_parents
-                    gp in visited || push!(stack, gp)
+            kind = sym in b.conditioned ? "observed" : "latent"
+            if indexed
+                for index in lhs.args[2:end]
+                    _collect_symbols!(used, index)
                 end
             end
         end
-        stoch_parents[n.id] = sort!(collect(found))
+        _record!(b, sym, kind, _expr_str(stmt.rhs), plate, used; indexed)
+    elseif stmt isa WX.IID
+        id = _plate!(b, "iid", "iid", _expr_str(stmt.size), plate)
+        _walk!(b, stmt.tilde, id)
+    elseif stmt isa WX.Batch
+        _loop!(b, "batch", stmt.loop_idx, stmt.loop_iters, stmt.body, plate)
+    elseif stmt isa WX.AddLogLikelihood || stmt isa WX.TrackedQuantity
+        factor = stmt isa WX.AddLogLikelihood
+        sym = factor ? Symbol("factor_", 1 + count(n -> n.kind == "factor", b.nodes)) : stmt.name
+        kind = factor ? "factor" : "deterministic"
+        _record!(b, sym, kind, _expr_str(stmt.expr), plate, _collect_symbols!(Set{Symbol}(), stmt.expr))
+    elseif stmt isa WX.OtherStatement
+        _walk!(b, stmt.expr, plate)
+    elseif stmt isa ExprLike
+        _walk_expr!(b, stmt, plate)
     end
-
-    return ModelDAG(
-        String(model.name),
-        String.(arg_syms),
-        b.plates,
-        kept_nodes,
-        edges,
-        stoch_parents,
-    )
 end
 
-function dag_to_dict(dag::ModelDAG)
+function _walk_expr!(b, ex, plate)
+    if ex.head in (:(=), :(+=), :(-=), :(*=), :(/=))
+        lhs, rhs = ex.args
+        indexed = lhs isa ExprLike && lhs.head == :ref
+        used = _collect_symbols!(Set{Symbol}(), rhs)
+        !indexed && :undef in used && return  # Skip array preallocation.
+        for sym in _assigned_symbols(lhs)
+            _record!(b, sym, "deterministic", _expr_str(rhs), plate, setdiff(used, (sym,)); indexed)
+        end
+    elseif ex.head == :for
+        iter, body = ex.args
+        simple = iter isa ExprLike && iter.head == :(=) && iter.args[1] isa Symbol
+        index, range = simple ? iter.args : (:?, iter)
+        _loop!(b, "for", index, range, body, plate)
+    else
+        args = ex.head == :if ? ex.args[2:end] : ex.args
+        for arg in args
+            (ex.head in (:block, :if) || arg isa WX.AbstractWrenExpr) && _walk!(b, arg, plate)
+        end
+    end
+end
+
+function _ancestors(parents, id; through=Returns(true))
+    seen = Set{String}()
+    stack = copy(parents[id])
+    while !isempty(stack)
+        p = pop!(stack)
+        p in seen && continue
+        push!(seen, p)
+        through(p) && append!(stack, parents[p])
+    end
+    return seen
+end
+
+function _latent_parents(parents, kinds, id)
+    upstream = _ancestors(parents, id; through=p -> kinds[p] == "deterministic")
+    return sort!([p for p in upstream if kinds[p] == "latent"])
+end
+
+"""Extract the plated graph and collapse deterministic paths between stochastic nodes."""
+function extract_dag(model)
+    args = keys(model.args)
+    b = _DAGBuilder(conditioned=keys(model.conditioned))
+    for arg in args
+        _record!(b, arg, "data", "arg", nothing, Symbol[])
+    end
+    for stmt in model.stmts
+        _walk!(b, stmt, nothing)
+    end
+
+    referenced = Set(p for n in b.nodes for p in n.direct_parents)
+    nodes = filter(n -> n.kind != "data" || n.id in referenced, b.nodes)
+    edges = [(p, n.id) for n in nodes for p in n.direct_parents]
+    parents = Dict(n.id => n.direct_parents for n in nodes)
+    kinds = Dict(n.id => n.kind for n in nodes)
+    stochastic = Dict(n.id => _latent_parents(parents, kinds, n.id) for n in nodes
+                      if n.kind in ("latent", "observed", "factor"))
+    return ModelDAG(string(model.name), collect(string.(args)), b.plates, nodes, edges, stochastic)
+end
+
+function dag_to_dict(dag)
     return Dict(
-        "model" => dag.model_name,
-        "args" => dag.args,
-        "plates" => [
-            Dict(
-                "id" => p.id,
-                "label" => p.label,
-                "index_var" => p.index_var,
-                "range_expr" => p.range_expr,
-                "kind" => p.kind,
-                "parent_plate" => p.parent_plate,
-            ) for p in dag.plates
-        ],
-        "nodes" => [
-            Dict(
-                "id" => n.id,
-                "symbol" => String(n.symbol),
-                "kind" => n.kind,
-                "expr" => n.expr,
-                "plate_id" => n.plate_id,
-                "direct_parents" => n.direct_parents,
-            ) for n in dag.nodes
-        ],
+        "model" => dag.model_name, "args" => dag.args,
+        "plates" => [Dict("id" => p.id, "label" => p.label, "index_var" => p.index_var,
+                          "range_expr" => p.range_expr, "kind" => p.kind, "parent_plate" => p.parent_plate)
+                     for p in dag.plates],
+        "nodes" => [Dict("id" => n.id, "symbol" => string(n.symbol), "kind" => n.kind, "expr" => n.expr,
+                         "plate_id" => n.plate_id, "direct_parents" => n.direct_parents)
+                    for n in dag.nodes],
         "edges" => [Dict("from" => u, "to" => v) for (u, v) in dag.edges],
         "stochastic_parents" => dag.stochastic_parents,
     )
 end
 
-function _mermaid_node_decl(n::DAGNode)
-    label = replace("$(n.id): $(n.expr)", "\"" => "'")
-    if length(label) > 64
-        label = label[1:61] * "..."
-    end
-    if n.kind == "latent"
-        return "$(n.id)((\"$label\"))"
-    elseif n.kind == "observed"
-        return "$(n.id)([\"$label\"])"
-    elseif n.kind == "factor"
-        return "$(n.id){{\"$label\"}}"
-    elseif n.kind == "data"
-        return "$(n.id)[\"$label\"]"
-    else
-        return "$(n.id)[\"$label\"]"
-    end
+function _mermaid_node(n)
+    label = replace("$(n.id): $(n.expr)", '"' => '\'')
+    length(label) > 64 && (label = first(label, 61) * "...")
+    n.kind == "latent"   && return "$(n.id)((\"$label\"))"
+    n.kind == "observed" && return "$(n.id)([\"$label\"])"
+    n.kind == "factor"   && return "$(n.id){{\"$label\"}}"
+    return "$(n.id)[\"$label\"]"
 end
 
-"""
-    dag_to_mermaid(dag::ModelDAG) -> String
-
-Render a `ModelDAG` as a Mermaid `flowchart TD` diagram with nested plate subgraphs.
-"""
-function dag_to_mermaid(dag::ModelDAG)
+function dag_to_mermaid(dag)
     io = IOBuffer()
-    println(io, "flowchart TD")
-    println(io, "    %% Auto-generated from Wren.jl IR for $(dag.model_name)")
-    println(io, "    classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;")
-    println(io, "    classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;")
-    println(io, "    classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;")
-    println(io, "    classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;")
-    println(io, "    classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;")
-    println(io)
+    println(io, """
+    flowchart TD
+        %% Auto-generated from Wren.jl IR for $(dag.model_name)
+        classDef latent fill:#e8f1fb,stroke:#2b6cb0,stroke-width:2px;
+        classDef observed fill:#e2e8f0,stroke:#2d3748,stroke-width:2px;
+        classDef deterministic fill:#fefcbf,stroke:#b7791f,stroke-dasharray: 4 2;
+        classDef data fill:#f7fafc,stroke:#a0aec0,stroke-dasharray: 2 2;
+        classDef factor fill:#fed7d7,stroke:#c53030,stroke-width:2px;
+    """)
 
-    nodes_by_plate = Dict{Union{Nothing,String},Vector{DAGNode}}()
-    for n in dag.nodes
-        push!(get!(Vector{DAGNode}, nodes_by_plate, n.plate_id), n)
-    end
-    children_plates = Dict{Union{Nothing,String},Vector{DAGPlate}}()
-    for p in dag.plates
-        push!(get!(Vector{DAGPlate}, children_plates, p.parent_plate), p)
-    end
-
-    function emit_plate(pid::Union{Nothing,String}, indent::String)
-        for n in get(nodes_by_plate, pid, DAGNode[])
-            println(io, indent, _mermaid_node_decl(n))
+    function emit(parent, indent)
+        for n in dag.nodes
+            n.plate_id == parent && println(io, indent, _mermaid_node(n))
         end
-        for child in get(children_plates, pid, DAGPlate[])
-            plabel = replace(child.label, "\"" => "'")
-            println(io, indent, "subgraph $(child.id)[\"$plabel\"]")
-            emit_plate(child.id, indent * "    ")
+        for p in dag.plates
+            p.parent_plate == parent || continue
+            label = replace(p.label, '"' => '\'')
+            println(io, indent, "subgraph $(p.id)[\"$label\"]")
+            emit(p.id, indent * "    ")
             println(io, indent, "end")
         end
     end
 
-    emit_plate(nothing, "    ")
+    emit(nothing, "    ")
     println(io)
-
     for (u, v) in dag.edges
         println(io, "    $u --> $v")
     end
     println(io)
-
     for kind in ("latent", "observed", "deterministic", "data", "factor")
         ids = [n.id for n in dag.nodes if n.kind == kind]
         isempty(ids) || println(io, "    class ", join(ids, ","), " ", kind)

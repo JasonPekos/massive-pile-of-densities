@@ -10,35 +10,16 @@ using LogExpFunctions: logistic
 using MCMCDiagnosticTools
 using Mooncake
 using Enzyme
-using LogDensityProblems
 using Wren
 using Wren.Dists
 using Wren.WrenCore: OriginalSpace, conditioned
 
-export ModelEntry,
-    DensityTarget,
-    CountingLogDensity,
-    SamplerResult,
-    SamplerPlugin,
-    discover_problems,
-    discover_models,
-    load_problem_entries,
-    load_model_entry,
-    generated_ir_dir,
-    generated_bench_path,
-    dag_path,
-    extract_dag,
-    dag_to_mermaid,
-    dag_to_dict,
-    verify_dag_layout,
-    verify_model,
-    verify_all,
-    build_density_target,
-    discover_samplers,
-    is_compatible,
-    run_sampler_plugin,
-    verify_sampler,
-    run_smoke_benchmarks
+export ModelEntry, discover_problems, load_problem_entries, discover_models, load_model_entry
+export generated_ir_dir, generated_bench_path, dag_path
+export extract_dag, dag_to_mermaid, dag_to_dict, verify_dag_layout
+export verify_model, verify_all, verify_sampler
+export DensityTarget, CountingLogDensity, SamplerResult, SamplerPlugin, build_density_target
+export discover_samplers, is_compatible, run_sampler_plugin, run_smoke_benchmarks, benchmark!
 
 include("dag.jl")
 include("dag_layout.jl")
@@ -46,6 +27,7 @@ include("models.jl")
 include("calibration.jl")
 include("verify.jl")
 include("samplers.jl")
+include("verify_samplers.jl")
 include("bench.jl")
 
 end # module
