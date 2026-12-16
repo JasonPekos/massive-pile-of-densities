@@ -22,10 +22,6 @@
       "to": "v_pred"
     },
     {
-      "from": "N",
-      "to": "v_pred"
-    },
-    {
       "from": "P",
       "to": "v_pred"
     },
@@ -44,10 +40,6 @@
     {
       "from": "t",
       "to": "v_pred"
-    },
-    {
-      "from": "N",
-      "to": "total_sd"
     },
     {
       "from": "rv_err",
@@ -164,14 +156,13 @@
       "direct_parents": [
         "K",
         "M0",
-        "N",
         "P",
         "e",
         "gamma",
         "omega",
         "t"
       ],
-      "expr": "[_kepler_rv(t[i], gamma, K, P, e, omega, M0) for i = 1:N]",
+      "expr": "_kepler_rv.(t, gamma, K, P, e, omega, M0)",
       "id": "v_pred",
       "kind": "deterministic",
       "plate_id": null,
@@ -179,11 +170,10 @@
     },
     {
       "direct_parents": [
-        "N",
         "rv_err",
         "sigma_jit"
       ],
-      "expr": "[sqrt(rv_err[i] ^ 2 + sigma_jit ^ 2) for i = 1:N]",
+      "expr": "sqrt.(rv_err .^ 2 .+ sigma_jit ^ 2)",
       "id": "total_sd",
       "kind": "deterministic",
       "plate_id": null,

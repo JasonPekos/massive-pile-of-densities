@@ -85,3 +85,24 @@ Concrete issues, edge cases, and UX paper cuts encountered while building `massi
 * **`WrenDists.HalfNormal(σ)`:** Only `HalfNormal()` (0 args) and `HalfNormal(μ, σ)` (2 args) exist; a 1-arg `HalfNormal(σ)` convenience constructor (`HalfNormal(0, σ)`) would match `Distributions.jl` / Stan / PyMC ergonomics (same for `HalfCauchy(σ)` and `HalfTDist(ν, σ)`).
 * **Dead/stale `WrenCore/src/interface.jl`:** `interface.jl` defines `simulate(latents, model)` / `return_value(latents, model)` while the active `evaluate.jl` uses `(model, latents)`. Removing or reconciling the unused file avoids confusion when reading `WrenCore` source.
 * **Public IR traversal docs:** `model.stmts` (`WrenCore.Expressions`) is already super clean and hackable for DAG extraction and graph rewrites—documenting a small stable public IR inspection API would make downstream tools (DAGs, factor splitters, rewrite passes) much less fragile across `0.2.x` releases.
+
+---
+
+## 8. `WrenCore` / `RuntimeGeneratedFunctions`: Array comprehensions inside `@wren` emit `:new_opaque_closure` and break BOTH Mooncake and Enzyme
+
+* **Severity:** High / AD-breaking footgun
+* **Observed:** Writing a standard Julia comprehension `[f(t[i], θ) for i in 1:N]` inside a `@wren` model body works under `AutoForwardDiff()`, but because `RuntimeGeneratedFunctions.jl` lowers anonymous closures (`Base.Generator`) inside generated functions to `Expr(:new_opaque_closure, ...)`, **both** `AutoMooncake()` (`Unrecognised expression $(Expr(:new_opaque_closure, ...))`) and `AutoEnzyme()` (`jl_call calling convention not implemented in aug_forward for @jl_new_opaque_closure_jlcall`) fail at AD compile time.
+* **Minimal repro:**
+  ```julia
+  @wren function m(x)
+      a ~ Normal(0.0, 1.0)
+      mu = [a * x[i] for i in 1:length(x)]
+      @batch for i in 1:length(x)
+          @observe x[i] ~ Normal(mu[i], 1.0)
+      end
+  end
+  Wren.test_ad(m([1.0, 2.0]), AutoMooncake()) # MooncakeRuleCompilationError
+  Wren.test_ad(m([1.0, 2.0]), AutoEnzyme())   # EnzymeRuntimeException
+  ```
+* **Expected:** Either warn/lint on comprehensions/closures in `@wren`, rewrite simple comprehensions in `@wren`'s IR lowering pass, or document broadcast / helper functions as required for Mooncake & Enzyme compatibility.
+* **Our workaround:** Replaced `[... for i in 1:N]` with broadcasting (`_kepler_rv.(t, ...)`, `sqrt.(rv_err .^ 2 .+ sigma_jit^2)`) in `models/astro_radial_velocity/model.jl`, after which both Mooncake and Enzyme pass cleanly.

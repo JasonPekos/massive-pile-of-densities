@@ -25,10 +25,8 @@
     }
   ],
   "verification": {
-    "scale": "constrained",
     "n_test_points": 6,
-    "logdensity_tol": 1e-8,
-    "reference": "Distributions.jl independent constrained logjoint"
+    "logdensity_tol": 1e-8
   },
   "variants": [
     {

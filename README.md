@@ -2,7 +2,7 @@
 
 A benchmark repository of hard, diverse Bayesian posteriors written in [Wren.jl](https://github.com/JuliaBayes/Wren.jl), with:
 
-1. **Constrained-scale verification** (pre-bijector, no Jacobian) via log-density differences $\Delta \log p(\theta_k, \theta_0)$ against independent reference implementations, plus **exact pushforward proofs** for reparameterization pairs.
+1. **Externally verifiable, model-agnostic CI** (no hand-written duplicate log-joints): multi-backend AD cross-checks (`ForwardDiff` vs. central FD, `Mooncake`, and `Enzyme`), **exact pushforward proofs** for reparameterization pairs, and parallel-chain zero-burn-in **Geweke prior stationarity checks**.
 2. **Companion plated DAGs** extracted directly from Wren's probabilistic IR (`model.stmts`), paired with IR-verified Pretty DAGs (`pretty_dag.json`) and collapsed stochastic parent sets for structure-aware / Gibbs / PDMP samplers.
 3. **3-tier sampler plugin interface** (`L0` prior-only, `L1` `LogDensityProblems` black-box, `L2` Wren IR & DAG-aware) with automated sampler correctness CI.
 4. **Hard, diverse targets** beyond `posteriordb`'s Stan-friendly GLM bias (astronomy, conditioned SDEs / $h$-transforms, closed-universe procedural textures, GP decomposition families, discrete-state POMPs).
@@ -15,7 +15,7 @@ Every file in the repository falls into one of three clear ownership buckets so 
 
 | Ownership | Location / Files | Who Edits It | CI Guarantee |
 | :--- | :--- | :--- | :--- |
-| **User-authored** | `models/<id>/{model.jl, data.json, meta.json}` (and `variants/<v>/model.jl`), `samplers/<id>/{sampler.jl, meta.json}` | Model / sampler author | Schema, constrained $\Delta\log p$ parity, pushforward equivalence, AD finite-diff, sampler correctness |
+| **User-authored** | `models/<id>/{model.jl, data.json, meta.json}` (and `variants/<v>/model.jl`), `samplers/<id>/{sampler.jl, meta.json}` | Model / sampler author | Schema, multi-backend AD (`ForwardDiff`/FD/`Mooncake`/`Enzyme`), pushforward equivalence, Geweke prior stationarity, sampler correctness |
 | **LLM-authored (CI-verified)** | `models/<id>/[variants/<v>/]pretty_dag.json` (`"provenance": "llm_ir_verified"`), optional `viz.jl` | LLM or human (presentation only) | `pretty_dag.json` is mathematically proven equivalent to Wren IR ($\text{Pa}_{\text{layout}} = \text{Pa}_{\text{IR}}$, exact node kinds & plates) |
 | **Machine / CI-derived** | `generated/dags/**`, `generated/benchmarks/**` (plus gitignored `site/`) | Scripts / GitHub Actions only (never hand-edited; collapsed in GitHub PRs via `.gitattributes`) | Zero-drift check against live Wren IR extraction |
 
@@ -43,7 +43,7 @@ massive-pile-of-densities/
 │   └── <problem_id>/
 │       ├── meta.json              # Taxonomy, pathologies, variants/presets, citations, verification config
 │       ├── data.json              # Self-contained structured data (+ optional synthetic ground truth)
-│       ├── model.jl               # Flat model (`@wren` + `build_model` + `reference_logjoint`)
+│       ├── model.jl               # Flat model (`@wren` + `build_model`)
 │       ├── pretty_dag.json        # [LLM-authored, CI-verified] Bishop-style layout (`provenance: "llm_ir_verified"`)
 │       ├── viz.jl                 # [Optional, LLM/user] Per-model visualization payload for the gallery
 │       └── variants/<v>/          # Multi-variant problems (e.g. centered/noncentered, GP factorizations, POMP states)
@@ -80,8 +80,9 @@ massive-pile-of-densities/
 # Regenerate derived DAGs into generated/dags/ from Wren IR
 julia --project=. scripts/build_dags.jl
 
-# Run the full model anti-slop verification suite (14/14 variants)
+# Run the full model verification suite (14/14 variants; includes ForwardDiff, Mooncake, Enzyme & Geweke)
 julia --project=. scripts/verify_all.jl
+julia --project=. scripts/verify_all.jl --fast  # quick local pass skipping Mooncake/Enzyme compilation
 
 # Run the sampler plugin correctness suite (L0 / L1 / L2)
 julia --project=. scripts/verify_samplers.jl
@@ -96,11 +97,11 @@ julia --project=. scripts/build_site.jl --bench # re-runs sampler smoke benchmar
 
 ## Verification Contract (Anti-Slop CI)
 
-Every model variant under `models/` is checked automatically for:
+Every model variant under `models/` is checked automatically using **concrete, externally verifiable invariants** (no duplicated manual log-joints):
 
-1. **`meta_schema`**: required metadata fields, valid tier (`1|2|3`), support class, and citations.
+1. **`meta_schema`**: required metadata fields, valid tier (`1|2|3`), support class, suites, and citations.
 2. **`prior_and_original_space`**: finite `logprior`, `loglikelihood`, and `logjoint` on seeded prior draws, plus exact round-trip consistency of `logjoint(model, parameters(res))`.
-3. **`constrained_reference_parity`**: compares $\log p_{\text{wren}}(\theta_k) - \log p_{\text{wren}}(\theta_0)$ against an independent `reference_logjoint(params, data)` on the **constrained scale** (`OriginalSpace()`, no bijector / no Jacobian).
-4. **`exact_pushforward_equivalence`** (when `exact_equivalence_to` is set): proves $\log p_B(z) = \log p_A(T(z)) + \log|\det J_T(z)|$ up to floating-point precision.
-5. **`ad_gradient_fd_check`** (for differentiable models): checks `ForwardDiff` gradients against central finite differences in **both** `UnconstrainedSpace()` and `OriginalSpace()`.
+3. **`exact_pushforward_equivalence`** (for `exact_reparameterization` pairs): proves $\log p_B(z) = \log p_A(T(z)) + \log|\det J_T(z)|$ up to floating-point precision.
+4. **`ad_forwarddiff_fd` + `ad_mooncake` + `ad_enzyme`** (for differentiable models): cross-checks `ForwardDiff` against central finite differences in both `UnconstrainedSpace()` and `OriginalSpace()`, and runs `Wren.test_ad` for both `AutoMooncake()` and `AutoEnzyme()` against `AutoForwardDiff()`.
+5. **`prior_geweke_stationarity`** (for differentiable models): parallel-chain zero-burn-in Geweke stationarity test verifying that `FromPrior`, bijectors, `logjac`, and `logprior` agree under a covariance-preconditioned symmetric MH kernel.
 6. **`companion_dag` & `pretty_dag_ir_equivalence`**: verifies Wren IR extracts a valid DAG matching `generated/dags/**` (zero drift) and proves `pretty_dag.json` preserves exact stochastic parent sets, node kinds, and plates.

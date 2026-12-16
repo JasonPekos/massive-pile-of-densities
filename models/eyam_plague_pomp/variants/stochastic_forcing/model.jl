@@ -6,7 +6,6 @@
 
 using Wren
 using Wren.Dists
-import Distributions as D
 
 function _sir_step_interval(S, I_cur, R, beta, gamma, dt, N; substeps::Int=8)
     h = dt / substeps
@@ -72,42 +71,4 @@ function build_model(data::AbstractDict, _cfg::AbstractDict=Dict())
     obs_mat = _eyam_obs_matrix(data)
     dt = Float64.(data["dt"])
     return eyam_stochastic_forcing(obs_mat, dt, Int(data["S0"]), Int(data["I0"]), Int(data["R0"]), Int(data["N"]))
-end
-
-function reference_logjoint(params, data::AbstractDict, _cfg::AbstractDict=Dict())
-    obs_mat = _eyam_obs_matrix(data)
-    dt = Float64.(data["dt"])
-    N = Int(data["N"])
-    T = length(dt)
-
-    gamma = Float64(params[@vn(gamma)])
-    sigma_beta = Float64(params[@vn(sigma_beta)])
-    eps = Float64(params[@vn(eps)])
-    lb = Vector{Float64}(undef, T)
-    lb[1] = Float64(params[@vn(log_beta1)])
-    for k in 2:T
-        lb[k] = Float64(params[@vn(log_beta[k])])
-    end
-
-    lp = D.logpdf(D.LogNormal(0.8, 0.7), gamma) +
-         D.logpdf(D.truncated(D.Normal(0.0, 0.6); lower=0.0), sigma_beta) +
-         D.logpdf(D.Beta(1.0, 25.0), eps) +
-         D.logpdf(D.Normal(1.2, 0.7), lb[1])
-    for k in 2:T
-        lp += D.logpdf(D.Normal(lb[k - 1], sigma_beta * sqrt(dt[k])), lb[k])
-    end
-
-    S = Float64(data["S0"])
-    I_cur = Float64(data["I0"])
-    R = Float64(data["R0"])
-    for k in 1:T
-        S, I_cur, R = _sir_step_interval(S, I_cur, R, exp(lb[k]), gamma, dt[k], N)
-        probs = [
-            (1.0 - eps) * (S / N) + eps / 3.0,
-            (1.0 - eps) * (I_cur / N) + eps / 3.0,
-            (1.0 - eps) * (R / N) + eps / 3.0,
-        ]
-        lp += D.logpdf(D.Multinomial(N, probs), obs_mat[:, k])
-    end
-    return lp
 end

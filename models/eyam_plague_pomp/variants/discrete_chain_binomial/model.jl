@@ -9,7 +9,6 @@
 
 using Wren
 using Wren.Dists
-import Distributions as D
 
 @wren function eyam_discrete_pomp(obs_mat, dt, S0, I0, R0, N)
     beta ~ LogNormal(1.2, 0.7)
@@ -70,44 +69,4 @@ function build_model(data::AbstractDict, _cfg::AbstractDict=Dict())
     obs_mat = _eyam_obs_matrix(data)
     dt = Float64.(data["dt"])
     return eyam_discrete_pomp(obs_mat, dt, Int(data["S0"]), Int(data["I0"]), Int(data["R0"]), Int(data["N"]))
-end
-
-function reference_logjoint(params, data::AbstractDict, _cfg::AbstractDict=Dict())
-    obs_mat = _eyam_obs_matrix(data)
-    dt = Float64.(data["dt"])
-    S = Int(data["S0"])
-    I_cur = Int(data["I0"])
-    R = Int(data["R0"])
-    N = Int(data["N"])
-
-    beta = Float64(params[@vn(beta)])
-    gamma = Float64(params[@vn(gamma)])
-    eps = Float64(params[@vn(eps)])
-
-    lp = D.logpdf(D.LogNormal(1.2, 0.7), beta) +
-         D.logpdf(D.LogNormal(0.8, 0.7), gamma) +
-         D.logpdf(D.Beta(1.0, 25.0), eps)
-
-    for k in eachindex(dt)
-        p_si = clamp(1.0 - exp(-beta * I_cur * dt[k] / N), 1e-12, 1.0 - 1e-12)
-        p_ir = clamp(1.0 - exp(-gamma * dt[k]), 1e-12, 1.0 - 1e-12)
-        n_si = round(Int, params[@vn(dSI[k])])
-        n_ir = round(Int, params[@vn(dIR[k])])
-
-        (0 <= n_si <= S && 0 <= n_ir <= I_cur) || return -Inf
-        lp += D.logpdf(D.Binomial(S, p_si), n_si)
-        lp += D.logpdf(D.Binomial(I_cur, p_ir), n_ir)
-
-        S = S - n_si
-        I_cur = I_cur + n_si - n_ir
-        R = R + n_ir
-
-        probs = [
-            (1.0 - eps) * (S / N) + eps / 3.0,
-            (1.0 - eps) * (I_cur / N) + eps / 3.0,
-            (1.0 - eps) * (R / N) + eps / 3.0,
-        ]
-        lp += D.logpdf(D.Multinomial(N, probs), obs_mat[:, k])
-    end
-    return lp
 end

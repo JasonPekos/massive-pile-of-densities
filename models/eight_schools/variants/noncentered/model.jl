@@ -10,7 +10,6 @@
 
 using Wren
 using Wren.Dists
-import Distributions as D
 
 @wren function eight_schools_noncentered(y, sigma, J)
     mu ~ Normal(0.0, 5.0)
@@ -27,21 +26,6 @@ end
 
 build_model(data::AbstractDict, _cfg::AbstractDict=Dict()) =
     eight_schools_noncentered(Float64.(data["y"]), Float64.(data["sigma"]), Int(data["J"]))
-
-function reference_logjoint(params, data::AbstractDict, _cfg::AbstractDict=Dict())
-    y = Float64.(data["y"])
-    sigma = Float64.(data["sigma"])
-    J = Int(data["J"])
-    mu = params[@vn(mu)]
-    tau = params[@vn(tau)]
-    z = params[@vn(z)]
-    lp = D.logpdf(D.Normal(0.0, 5.0), mu) + D.logpdf(D.truncated(D.Cauchy(0.0, 5.0); lower=0.0), tau)
-    for j in 1:J
-        theta_j = mu + tau * z[j]
-        lp += D.logpdf(D.Normal(0.0, 1.0), z[j]) + D.logpdf(D.Normal(theta_j, sigma[j]), y[j])
-    end
-    return lp
-end
 
 # Exact change-of-variables map to `centered` variant for CI pushforward proof!
 function pushforward_to_reference(params, data::AbstractDict, _cfg::AbstractDict=Dict())

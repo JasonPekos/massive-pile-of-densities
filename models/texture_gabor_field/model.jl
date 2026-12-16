@@ -10,7 +10,6 @@
 
 using Wren
 using Wren.Dists
-import Distributions as D
 
 function _render_gabor_patch(gx, gy, mu0, amp, freq, theta, phase, cx, cy, scale)
     K = length(amp)
@@ -73,40 +72,4 @@ function build_model(data::AbstractDict)
     pixels = Float64.(data["pixels"])
     K = Int(data["K"])
     return texture_gabor_field(gx, gy, pixels, K)
-end
-
-function reference_logjoint(params, data::AbstractDict)
-    gx = Float64.(data["gx"])
-    gy = Float64.(data["gy"])
-    pixels = Float64.(data["pixels"])
-    K = Int(data["K"])
-
-    mu0 = params[@vn(mu0)]
-    sigma = params[@vn(sigma)]
-    amp = params[@vn(amp)]
-    freq = params[@vn(freq)]
-    theta = params[@vn(theta)]
-    phase = params[@vn(phase)]
-    cx = params[@vn(cx)]
-    cy = params[@vn(cy)]
-    scale = params[@vn(scale)]
-
-    lp = 0.0
-    lp += D.logpdf(D.Normal(0.0, 1.0), mu0)
-    lp += D.logpdf(D.truncated(D.Normal(0.0, 0.5); lower=0.0), sigma)
-    for k in 1:K
-        lp += D.logpdf(D.truncated(D.Normal(0.0, 1.5); lower=0.0), amp[k])
-        lp += D.logpdf(D.LogNormal(0.4, 0.6), freq[k])
-        lp += D.logpdf(D.Uniform(-pi / 2, pi / 2), theta[k])
-        lp += D.logpdf(D.Uniform(-pi, pi), phase[k])
-        lp += D.logpdf(D.Normal(0.0, 0.6), cx[k])
-        lp += D.logpdf(D.Normal(0.0, 0.6), cy[k])
-        lp += D.logpdf(D.LogNormal(-0.3, 0.4), scale[k])
-    end
-
-    img_pred = _render_gabor_patch(gx, gy, mu0, amp, freq, theta, phase, cx, cy, scale)
-    for i in eachindex(pixels)
-        lp += D.logpdf(D.Normal(img_pred[i], sigma), pixels[i])
-    end
-    return lp
 end

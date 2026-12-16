@@ -6,7 +6,6 @@
 
 using Wren
 using Wren.Dists
-import Distributions as D
 
 function _solve_kepler(M, e)
     # 8 fixed Newton-Raphson iterations on E - e*sin(E) = M.
@@ -44,8 +43,8 @@ end
 
     P = exp(log_P)
     N = length(t)
-    v_pred = [_kepler_rv(t[i], gamma, K, P, e, omega, M0) for i in 1:N]
-    total_sd = [sqrt(rv_err[i]^2 + sigma_jit^2) for i in 1:N]
+    v_pred = _kepler_rv.(t, gamma, K, P, e, omega, M0)
+    total_sd = sqrt.(rv_err .^ 2 .+ sigma_jit^2)
 
     @batch for i in 1:N
         @observe rv[i] ~ Normal(v_pred[i], total_sd[i])
@@ -59,37 +58,4 @@ function build_model(data::AbstractDict)
     rv = Float64.(data["rv"])
     rv_err = Float64.(data["rv_err"])
     return astro_radial_velocity(t, rv, rv_err)
-end
-
-# Independent reference log-joint in CONSTRAINED space (no bijector / no Jacobian)
-# using Distributions.jl instead of Wren.Dists.
-function reference_logjoint(params, data::AbstractDict)
-    t = Float64.(data["t"])
-    rv = Float64.(data["rv"])
-    rv_err = Float64.(data["rv_err"])
-
-    gamma = params[@vn(gamma)]
-    K = params[@vn(K)]
-    log_P = params[@vn(log_P)]
-    e = params[@vn(e)]
-    omega = params[@vn(omega)]
-    M0 = params[@vn(M0)]
-    sigma_jit = params[@vn(sigma_jit)]
-
-    lp = 0.0
-    lp += D.logpdf(D.Normal(0.0, 20.0), gamma)
-    lp += D.logpdf(D.truncated(D.Normal(0.0, 50.0); lower=0.0), K)
-    lp += D.logpdf(D.Normal(log(10.0), 1.0), log_P)
-    lp += D.logpdf(D.Beta(1.0, 3.0), e)
-    lp += D.logpdf(D.Uniform(-pi, pi), omega)
-    lp += D.logpdf(D.Uniform(-pi, pi), M0)
-    lp += D.logpdf(D.truncated(D.Cauchy(0.0, 5.0); lower=0.0), sigma_jit)
-
-    P = exp(log_P)
-    for i in eachindex(t)
-        v_hat = _kepler_rv(t[i], gamma, K, P, e, omega, M0)
-        sd = sqrt(rv_err[i]^2 + sigma_jit^2)
-        lp += D.logpdf(D.Normal(v_hat, sd), rv[i])
-    end
-    return lp
 end

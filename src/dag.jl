@@ -67,7 +67,15 @@ function _collect_symbols!(out::Set{Symbol}, ex::Union{Expr,WX.WrenExpr})
             _collect_symbols!(out, a)
         end
     elseif ex.head === :.
-        _collect_symbols!(out, ex.args[1])
+        if length(ex.args) >= 2 &&
+           (ex.args[2] isa Expr || ex.args[2] isa WX.WrenExpr) &&
+           ex.args[2].head === :tuple
+            # Broadcast call f.(a, b, ...) -> collect arguments, skip function name
+            _collect_symbols!(out, ex.args[2])
+        else
+            # Property access x.field -> collect receiver only
+            _collect_symbols!(out, ex.args[1])
+        end
     else
         for a in ex.args
             _collect_symbols!(out, a)

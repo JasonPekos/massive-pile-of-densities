@@ -8,7 +8,6 @@
 
 using Wren
 using Wren.Dists
-import Distributions as D
 
 @wren function neals_funnel_noncentered(D_dim, v_sd)
     v ~ Normal(0.0, v_sd)
@@ -19,18 +18,6 @@ end
 
 build_model(data::AbstractDict, _cfg::AbstractDict=Dict()) =
     neals_funnel_noncentered(Int(data["D"]), Float64(data["v_sd"]))
-
-function reference_logjoint(params, data::AbstractDict, _cfg::AbstractDict=Dict())
-    D_dim = Int(data["D"])
-    v_sd = Float64(data["v_sd"])
-    v = params[@vn(v)]
-    z = params[@vn(z)]
-    lp = D.logpdf(D.Normal(0.0, v_sd), v)
-    for i in 1:D_dim
-        lp += D.logpdf(D.Normal(0.0, 1.0), z[i])
-    end
-    return lp
-end
 
 # Exact change-of-variables map to `centered` variant for CI pushforward proof!
 function pushforward_to_reference(params, data::AbstractDict, _cfg::AbstractDict=Dict())

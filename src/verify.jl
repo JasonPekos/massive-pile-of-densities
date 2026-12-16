@@ -5,14 +5,19 @@
 #   - Multi-variant problems:     `models/<problem_id>/meta.json` with a `variants`
 #     registry pointing to `variants/<variant_dir>/model.jl` + optional `config` presets.
 #
-# Guarantees checked in CI:
+# Guarantees checked in CI (all externally verifiable, zero duplicated model code):
 #   1. Metadata schema + suite tags (`core`, `ablation:*`).
 #   2. Prior simulation + `OriginalSpace()` log-joint round-trip.
-#   3. Constrained-scale (pre-bijector, no Jacobian) reference parity via Δlog p.
-#   4. Exact pushforward equivalence for `exact_reparameterization` variant pairs:
+#   3. Exact pushforward equivalence for `exact_reparameterization` variant pairs:
 #      log p_variant(z) == log p_ref(T(z)) + log|det J_T(z)|.
-#   5. ForwardDiff vs. central finite-difference gradients in BOTH UnconstrainedSpace & OriginalSpace.
-#   6. Wren IR companion DAG extraction, drift check (generated/dags/), and `pretty_dag.json` equivalence proof.
+#   4. Multi-backend AD correctness:
+#      - ForwardDiff vs. central finite differences (UnconstrainedSpace & OriginalSpace)
+#      - Mooncake reverse-mode vs. ForwardDiff (`Wren.test_ad`)
+#      - Enzyme LLVM reverse-mode vs. ForwardDiff (`Wren.test_ad`)
+#   5. Parallel-chain zero-burn-in Geweke stationarity test on unconstrained prior
+#      (verifies `FromPrior` + bijectors + `logjac` + `logprior` agree with zero burn-in).
+#   6. Wren IR companion DAG extraction, drift check (`generated/dags/`), and
+#      `pretty_dag.json` IR equivalence proof.
 
 const REQUIRED_META_KEYS = (
     "id",
@@ -96,15 +101,6 @@ function _call_build_model(mod::Module, data::AbstractDict, config::AbstractDict
         return Base.invokelatest(build_fn, data, config)
     else
         return Base.invokelatest(build_fn, data)
-    end
-end
-
-function _call_reference_logjoint(mod::Module, params, data::AbstractDict, config::AbstractDict)
-    ref_fn = Base.invokelatest(getfield, mod, :reference_logjoint)
-    if Base.invokelatest(hasmethod, ref_fn, Tuple{Any,AbstractDict,AbstractDict})
-        return Base.invokelatest(ref_fn, params, data, config)
-    else
-        return Base.invokelatest(ref_fn, params, data)
     end
 end
 
@@ -323,17 +319,125 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
     return ok
 end
 
-"""
-    verify_model(entry::ModelEntry; siblings=Dict(), check_dag_drift=true, seed=2026) -> VerificationReport
+_logprior_transformed(accs) = WrenCore.logprior(accs) - WrenCore.logjac(accs)
 
-Run all anti-slop verification checks on a loaded `ModelEntry`, including exact
-pushforward change-of-variables equivalence against `entry.reference_variant` when
-`relation == "exact_reparameterization"`.
+"""
+    _prior_geweke_stationarity_check(model, sample_vnt, rng; n_chains=160, n_steps=5)
+
+Parallel-chain zero-burn-in Geweke stationarity check in unconstrained space.
+Each chain starts at an independent `FromPrior` draw x^(0) and takes `n_steps`
+symmetric RWMH transitions targeting `logprior - logjac`. If `FromPrior`,
+bijectors, `logjac`, and `logprior` are mutually consistent, the paired
+bounded differences `tanh((x_j^(K) - μ_j)/s_j) - tanh((x_j^(0) - μ_j)/s_j)`
+are strictly i.i.d. across chains with exact mean 0 (no burn-in or ESS tuning).
+"""
+function _prior_geweke_stationarity_check(
+    model::Model,
+    sample_vnt,
+    rng::AbstractRNG;
+    n_calib::Int=64,
+    n_chains::Int=160,
+    n_steps::Int=5,
+    z_thresh::Float64=4.5,
+)
+    vm = VecModel(
+        model,
+        nothing;
+        latent_source=FromValues(sample_vnt),
+        lp_function=_logprior_transformed,
+        parameter_space=UnconstrainedSpace(),
+        reduce_copies=false,
+    )
+    D = vm.dimension
+
+    # Separate calibration draws so test functions g_j and covariance preconditioner
+    # L_calib are strictly independent of the M test chains (preserving exact symmetry).
+    n_cal = max(n_calib, 2 * D + 16)
+    calib = Matrix{Float64}(undef, D, n_cal)
+    for m in 1:n_cal
+        calib[:, m] = Float64.(vector_parameters(vm, rng))
+    end
+    mu = vec(sum(calib; dims=2) ./ n_cal)
+    Xc = calib .- mu
+    sd = [max(sqrt(sum(abs2, @view Xc[j, :]) / max(n_cal - 1, 1)), 1e-3) for j in 1:D]
+    cov_emp = (Xc * Xc') ./ max(n_cal - 1, 1)
+    # Regularized empirical covariance Cholesky for stiff/correlated priors (e.g. centered GP)
+    for j in 1:D
+        cov_emp[j, j] += 1e-4 * sd[j]^2 + 1e-6
+    end
+    L_cov = cholesky(Symmetric(cov_emp)).L
+
+    # Symmetric 2-scale mixture proposal: 50% small local step, 50% medium global step.
+    # Because the mixture is fixed before the chains start, q(x'|x) == q(x|x') identically.
+    s_small = 0.08 / sqrt(max(D, 1))
+    s_med = 0.65 / sqrt(max(D, 1))
+    diffs = Matrix{Float64}(undef, D, n_chains)
+    n_acc = 0
+    n_prop = n_chains * n_steps
+
+    x_cur = Vector{Float64}(undef, D)
+    x_prop = Vector{Float64}(undef, D)
+    z_eps = Vector{Float64}(undef, D)
+    for m in 1:n_chains
+        x0 = Float64.(vector_parameters(vm, rng))
+        copyto!(x_cur, x0)
+        lp_cur = lp(vm, x_cur)
+        for _ in 1:n_steps
+            eta = rand(rng) < 0.5 ? s_small : s_med
+            randn!(rng, z_eps)
+            mul!(x_prop, L_cov, z_eps)
+            @. x_prop = x_cur + eta * x_prop
+            lp_prop = try
+                lp(vm, x_prop)
+            catch
+                -Inf
+            end
+            if isfinite(lp_prop) && log(rand(rng)) < (lp_prop - lp_cur)
+                copyto!(x_cur, x_prop)
+                lp_cur = lp_prop
+                n_acc += 1
+            end
+        end
+        for j in 1:D
+            g0 = tanh((x0[j] - mu[j]) / sd[j])
+            gK = tanh((x_cur[j] - mu[j]) / sd[j])
+            diffs[j, m] = gK - g0
+        end
+    end
+
+    acc_rate = n_acc / max(n_prop, 1)
+    max_z = 0.0
+    worst_j = 1
+    for j in 1:D
+        dbar = sum(diffs[j, m] for m in 1:n_chains) / n_chains
+        dvar = sum((diffs[j, m] - dbar)^2 for m in 1:n_chains) / max(n_chains - 1, 1)
+        se = sqrt(max(dvar, 1e-16) / n_chains)
+        z = abs(dbar) / se
+        if z > max_z
+            max_z = z
+            worst_j = j
+        end
+    end
+    ok = (acc_rate >= 0.05) && (max_z < z_thresh)
+    return ok, max_z, worst_j, acc_rate
+end
+
+"""
+    verify_model(entry::ModelEntry; siblings=Dict(), check_dag_drift=true, check_reverse_ad=true, seed=2026) -> VerificationReport
+
+Run all externally verifiable checks on a loaded `ModelEntry`:
+- metadata schema
+- prior simulation & `OriginalSpace()` round-trip
+- exact pushforward change-of-variables equivalence (`exact_reparameterization` variants)
+- multi-backend AD (`ForwardDiff` vs FD, `Mooncake`, `Enzyme`)
+- parallel-chain Geweke prior stationarity check
+- Wren IR companion DAG drift + `pretty_dag.json` equivalence proof
 """
 function verify_model(
     entry::ModelEntry;
     siblings::AbstractDict{String,ModelEntry}=Dict{String,ModelEntry}(),
     check_dag_drift::Bool=true,
+    check_reverse_ad::Bool=true,
     seed::Int=2026,
 )
     checks = Pair{String,Bool}[]
@@ -368,39 +472,7 @@ function verify_model(
     end
     push!(checks, "prior_and_original_space" => prior_ok)
 
-    # 3. Constrained-scale (pre-bijector, no Jacobian) reference parity via Δlog p
-    if Base.invokelatest(isdefined, entry.mod, :reference_logjoint)
-        ref_lps = Float64[]
-        ref_ok = true
-        for (k, p) in enumerate(samples)
-            rlp = _call_reference_logjoint(entry.mod, p, entry.data, entry.config)
-            if !isfinite(rlp)
-                push!(msgs, "Reference logjoint returned non-finite value on draw $k: $rlp")
-                ref_ok = false
-            end
-            push!(ref_lps, Float64(rlp))
-        end
-        if ref_ok && length(ref_lps) >= 2
-            max_diff = 0.0
-            for k in 2:length(ref_lps)
-                d_wren = wren_lps[k] - wren_lps[1]
-                d_ref = ref_lps[k] - ref_lps[1]
-                err = abs(d_wren - d_ref)
-                max_diff = max(max_diff, err)
-                if err > tol
-                    push!(msgs, "Constrained Δlogp mismatch at point $k: wren=$d_wren vs ref=$d_ref (|err|=$err > tol=$tol)")
-                    ref_ok = false
-                end
-            end
-            push!(msgs, "constrained Δlogp max|err| = $(round(max_diff; sigdigits=3)) across $n_pts points")
-        end
-        push!(checks, "constrained_reference_parity" => ref_ok)
-    else
-        push!(msgs, "No `reference_logjoint` defined; skipped parity check")
-        push!(checks, "constrained_reference_parity" => false)
-    end
-
-    # 3b. Exact pushforward equivalence for `exact_reparameterization` variants
+    # 3. Exact pushforward equivalence for `exact_reparameterization` variants
     if entry.relation == "exact_reparameterization" && entry.reference_variant !== nothing
         pf_ok = true
         ref_entry = get(siblings, entry.reference_variant, nothing)
@@ -428,7 +500,7 @@ function verify_model(
         push!(checks, "exact_pushforward_equivalence" => pf_ok)
     end
 
-    # 4. AD gradient consistency (UnconstrainedSpace + OriginalSpace) vs central finite differences
+    # 4. Multi-backend AD correctness + Geweke prior-stationarity check
     dim = 0
     if !Bool(get(entry.meta, "differentiable", false))
         # Count total scalar latent entries for mixed/discrete targets
@@ -436,7 +508,8 @@ function verify_model(
             dim += v isa AbstractArray ? length(v) : 1
         end
     else
-        ad_ok = true
+        # 4a. ForwardDiff vs central finite differences (UnconstrainedSpace + OriginalSpace)
+        ad_fd_ok = true
         try
             vm_u = VecModel(entry.model, AutoForwardDiff(); latent_source=FromValues(samples[1]))
             dim = vm_u.dimension
@@ -445,11 +518,11 @@ function verify_model(
             fd_u = _central_fd_grad(z -> lp(vm_u, z), x_u)
             if !(isfinite(val_u) && all(isfinite, grad_u))
                 push!(msgs, "Non-finite unconstrained lp/grad from ForwardDiff")
-                ad_ok = false
+                ad_fd_ok = false
             elseif !isapprox(grad_u, fd_u; rtol=1e-4, atol=1e-4)
                 err_u = norm(grad_u - fd_u) / max(1.0, norm(fd_u))
                 push!(msgs, "Unconstrained ForwardDiff vs FD grad mismatch: rel_err=$err_u")
-                ad_ok = false
+                ad_fd_ok = false
             end
 
             vm_c = VecModel(
@@ -464,17 +537,56 @@ function verify_model(
             fd_c = _central_fd_grad(z -> lp(vm_c, z), x_c)
             if !(isfinite(val_c) && all(isfinite, grad_c))
                 push!(msgs, "Non-finite constrained lp/grad from ForwardDiff")
-                ad_ok = false
+                ad_fd_ok = false
             elseif !isapprox(grad_c, fd_c; rtol=1e-4, atol=1e-4)
                 err_c = norm(grad_c - fd_c) / max(1.0, norm(fd_c))
                 push!(msgs, "Constrained ForwardDiff vs FD grad mismatch: rel_err=$err_c")
-                ad_ok = false
+                ad_fd_ok = false
             end
         catch err
-            push!(msgs, "AD check threw exception: $(sprint(showerror, err))")
-            ad_ok = false
+            push!(msgs, "ForwardDiff vs FD check threw exception: $(sprint(showerror, err))")
+            ad_fd_ok = false
         end
-        push!(checks, "ad_gradient_fd_check" => ad_ok)
+        push!(checks, "ad_forwarddiff_fd" => ad_fd_ok)
+
+        # 4b. Reverse-mode AD backends: Mooncake & Enzyme vs ForwardDiff via Wren.test_ad
+        if check_reverse_ad
+            for (cname, ad) in (("ad_mooncake", AutoMooncake()), ("ad_enzyme", AutoEnzyme()))
+                ok_rev = true
+                try
+                    Wren.test_ad(
+                        entry.model,
+                        ad;
+                        reference=WithBackend(AutoForwardDiff()),
+                        latent_source=FromValues(samples[1]),
+                        rtol=1e-5,
+                        atol=1e-5,
+                        verbose=false,
+                    )
+                catch err
+                    first_line = first(split(sprint(showerror, err), "\n"))
+                    push!(msgs, "$cname failed: $first_line")
+                    ok_rev = false
+                end
+                push!(checks, cname => ok_rev)
+            end
+        end
+
+        # 4c. Parallel-chain zero-burn-in Geweke stationarity check on unconstrained prior
+        geweke_ok = true
+        try
+            geweke_ok, max_z, worst_j, acc_rate = _prior_geweke_stationarity_check(
+                entry.model, samples[1], Xoshiro(seed + 77)
+            )
+            push!(
+                msgs,
+                "prior Geweke stationarity: max|z|=$(round(max_z; digits=2)) (coord $worst_j), acc=$(round(acc_rate; digits=2))",
+            )
+        catch err
+            push!(msgs, "prior Geweke check threw exception: $(sprint(showerror, err))")
+            geweke_ok = false
+        end
+        push!(checks, "prior_geweke_stationarity" => geweke_ok)
     end
 
     # 5. Companion DAG extraction, drift check, and Bishop layout IR equivalence proof
@@ -525,14 +637,14 @@ function verify_model(
     return VerificationReport(entry.id, entry.problem_id, entry.variant_id, entry.suites, passed, dim, checks, msgs)
 end
 
-function verify_all(repo_root::AbstractString; check_dag_drift::Bool=true, seed::Int=2026)
+function verify_all(repo_root::AbstractString; check_dag_drift::Bool=true, check_reverse_ad::Bool=true, seed::Int=2026)
     pdirs = discover_problems(repo_root)
     reports = VerificationReport[]
     for d in pdirs
         entries = load_problem_entries(d)
         siblings = Dict(e.variant_id => e for e in entries)
         for e in entries
-            push!(reports, Base.invokelatest(verify_model, e; siblings, check_dag_drift, seed))
+            push!(reports, Base.invokelatest(verify_model, e; siblings, check_dag_drift, check_reverse_ad, seed))
         end
     end
     return reports

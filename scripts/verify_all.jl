@@ -9,7 +9,8 @@ const REPO_ROOT = normpath(joinpath(@__DIR__, ".."))
 
 function main()
     check_dag_drift = !("--no-dag-drift" in ARGS)
-    reports = verify_all(REPO_ROOT; check_dag_drift)
+    check_reverse_ad = !("--fast" in ARGS)
+    reports = verify_all(REPO_ROOT; check_dag_drift, check_reverse_ad)
     isempty(reports) && error("No models found under $(joinpath(REPO_ROOT, "models"))")
 
     all_passed = true
