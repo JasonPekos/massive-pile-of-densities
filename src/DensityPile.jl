@@ -44,6 +44,8 @@ export ModelEntry,
 
 include("dag.jl")
 include("dag_layout.jl")
+include("models.jl")
+include("calibration.jl")
 include("verify.jl")
 include("samplers.jl")
 include("bench.jl")
