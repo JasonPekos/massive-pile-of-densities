@@ -66,7 +66,7 @@ julia --project=. scripts/build_site.jl</code></pre>
         <ul>
           <li><strong>Request a model or sampler:</strong> Open a GitHub issue with the paper/reference, target domain, and why it stresses inference (e.g., multimodal barriers, stiff dynamics, non-Euclidean geometry, or matrix decomposition effects).</li>
           <li><strong>Contribute a model PR:</strong> Add <code>models/&lt;id&gt;/</code> with <code>model.jl</code> (<code>@wren</code> + <code>build_model</code>), <code>data.json</code>, and <code>meta.json</code>. Multi-variant problems use <code>variants/&lt;dir&gt;/</code> with optional <code>pushforward_to_reference</code> for exact reparameterizations.</li>
-          <li><strong>Keep benchmarks balanced:</strong> Core cross-sampler scores evaluate <code>suites: ["core"]</code>; decomposition, rotation, and reparameterization sweeps belong in <code>ablation:*</code> suites.</li>
+          <li><strong>Keep benchmarks balanced:</strong> Core cross-sampler scores evaluate <code>suites: ["core"]</code>; decomposition, rotation, and reparameterization sweeps belong in <code>battery:*</code> suites.</li>
         </ul>
       </div>
     </section>
@@ -85,7 +85,7 @@ julia --project=. scripts/build_site.jl</code></pre>
           <li><strong>Exact pushforward proofs:</strong> Paired reparameterizations (centered ↔ non-centered funnels, function-space ↔ weight-space ↔ in-sample orthogonalized GPs) are proven equivalent in CI via change-of-variables log p_B(z) = log p_A(T(z)) + log|det J_T(z)|.</li>
           <li><strong>IR-verified Pretty DAGs:</strong> Wren's intermediate representation (<code>model.stmts</code>) is the ground truth. LLM-authored presentation files (<code>pretty_dag.json</code>, tagged <code>"provenance": "llm_ir_verified"</code>) are checked in CI to preserve exact stochastic parent sets, plate membership, and node kinds.</li>
           <li><strong>Clean Authored vs. Derived Separation:</strong> User-authored models and samplers live in <code>models/</code> and <code>samplers/</code>; machine/CI-computed DAG exports and benchmark summaries live in <code>generated/</code> (marked <code>linguist-generated=true</code> in <code>.gitattributes</code>).</li>
-          <li><strong>Problems vs. Variants vs. Suites:</strong> Each statistical problem gets one Gallery card with a variant switcher inside, while <code>core</code> vs. <code>ablation:*</code> suites prevent combinatorial families (GP decompositions, ODE formulations) from skewing aggregate sampler benchmarks.</li>
+          <li><strong>Problems vs. Variants vs. Suites:</strong> Each statistical problem gets one Gallery card with a variant switcher inside, while <code>core</code> vs. <code>battery:*</code> suites prevent combinatorial families (GP decompositions, ODE formulations) from skewing aggregate sampler benchmarks.</li>
         </ul>
       </div>
     </section>

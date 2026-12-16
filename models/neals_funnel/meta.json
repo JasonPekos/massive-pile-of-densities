@@ -36,7 +36,7 @@
       "label": "Centered (v, x)",
       "variant_dir": "centered",
       "relation": "canonical",
-      "suites": ["core", "ablation:reparam"],
+      "suites": ["core", "battery:reparam"],
       "pathologies": ["funnel", "varying_curvature", "hmc_divergences"],
       "description": "Centered parameterization: v ~ N(0, 3), x_i | v ~ N(0, exp(v/2)). Exponentially narrowing neck below v = -3 causes standard HMC/NUTS to diverge."
     },
@@ -46,7 +46,7 @@
       "variant_dir": "noncentered",
       "relation": "exact_reparameterization",
       "reference_variant": "centered",
-      "suites": ["core", "ablation:reparam"],
+      "suites": ["core", "battery:reparam"],
       "pathologies": ["exact_reparam_baseline"],
       "description": "Exact non-centered diffeomorphism: v ~ N(0, 3), z_i ~ N(0, 1), x_i = exp(v/2) * z_i. Flattens the funnel into an isotropic Gaussian while defining the exact same pushforward measure over (v, x)."
     }

@@ -6,7 +6,7 @@
 #     registry pointing to `variants/<variant_dir>/model.jl` + optional `config` presets.
 #
 # Guarantees checked in CI (all externally verifiable, zero duplicated model code):
-#   1. Metadata schema + suite tags (`core`, `ablation:*`).
+#   1. Metadata schema + suite tags (`core`, `battery:*`).
 #   2. Prior simulation + `OriginalSpace()` log-joint round-trip.
 #   3. Exact pushforward equivalence for `exact_reparameterization` variant pairs:
 #      log p_variant(z) == log p_ref(T(z)) + log|det J_T(z)|.
@@ -48,7 +48,7 @@ struct ModelEntry
     variant_label::String           # Human label for UI variant switcher
     relation::String                # canonical | exact_reparameterization | marginalized | approximation | discretization
     reference_variant::Union{Nothing,String}
-    suites::Vector{String}          # e.g. ["core"], ["ablation:gp_decomps"]
+    suites::Vector{String}          # e.g. ["core"], ["battery:gp_decomps"]
     problem_dir::String             # models/<problem_id>
     variant_dir::String             # directory holding model.jl and optional pretty_dag.json
     meta::Dict{String,Any}          # merged problem + variant metadata
@@ -308,7 +308,7 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
         ok = false
     end
     if isempty(entry.suites)
-        push!(msgs, "variant $(entry.id) must declare at least one suite (e.g. \"core\" or \"ablation:...\")")
+        push!(msgs, "variant $(entry.id) must declare at least one suite (e.g. \"core\" or \"battery:...\")")
         ok = false
     end
     sources = get(entry.meta, "sources", Any[])

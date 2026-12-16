@@ -41,7 +41,7 @@
       "label": "Marginal (7D)",
       "variant_dir": "marginal",
       "relation": "marginalized",
-      "suites": ["core", "ablation:gp_decomps"],
+      "suites": ["core", "battery:gp_decomps"],
       "pathologies": ["gp_hyperparameter_ridge", "cubic_likelihood_cost", "multiscale_kernels"],
       "description": "Analytically integrates out latent f into y_obs ~ MvNormal(μ₀, K_oo + σ²I). Only 7 hyperparameters, but O(N³) Cholesky per eval and requires Gaussian likelihood."
     },
@@ -50,7 +50,7 @@
       "label": "Function-Space (Centered f + Forecast)",
       "variant_dir": "function_space",
       "relation": "canonical",
-      "suites": ["core", "ablation:gp_decomps"],
+      "suites": ["core", "battery:gp_decomps"],
       "pathologies": ["latent_gp_funnel", "gp_hyperparameter_ridge", "cubic_likelihood_cost"],
       "description": "Rasmussen-Williams function-space (centered) latent GP with forecast block: f_{1:T} ~ MvNormal(μ₀, K_TT), y_{1:N} ~ Normal(f_{1:N}, σ). Strong N-dimensional funnel in weak-data regimes."
     },
@@ -60,7 +60,7 @@
       "variant_dir": "weight_space",
       "relation": "exact_reparameterization",
       "reference_variant": "function_space",
-      "suites": ["core", "ablation:gp_decomps"],
+      "suites": ["core", "battery:gp_decomps"],
       "config": { "decomp": "cholesky", "rotate": "none" },
       "pathologies": ["gp_hyperparameter_ridge", "coupled_likelihood_wall"],
       "description": "Exact whitened weight-space reparameterization z ~ N(0, I_T), f = μ₀ + L·z via Cholesky L. Exact pushforward equivalence to function-space; conditional posterior of z remains dense/correlated."
@@ -71,7 +71,7 @@
       "variant_dir": "weight_space",
       "relation": "exact_reparameterization",
       "reference_variant": "function_space",
-      "suites": ["ablation:gp_decomps"],
+      "suites": ["battery:gp_decomps"],
       "config": { "decomp": "cholesky", "rotate": "in_sample_orth" },
       "pathologies": ["gp_hyperparameter_ridge", "orthogonalized_basis"],
       "description": "Applies an exact orthogonal rotation Φ̃ = L·diag(V, I) so the in-sample block Φ̃_obs has mutually orthogonal columns — preserving K = Φ̃Φ̃' identically while diagonalizing the conditional Hessian of z for HMC/NUTS."
@@ -81,7 +81,7 @@
       "label": "Weight-Space (Nyström M=16 + Orth)",
       "variant_dir": "weight_space",
       "relation": "approximation",
-      "suites": ["ablation:gp_decomps"],
+      "suites": ["battery:gp_decomps"],
       "config": { "decomp": "nystrom", "rotate": "in_sample_orth", "m_inducing": 16 },
       "pathologies": ["low_rank_approximation", "orthogonalized_basis"],
       "description": "Low-rank Nyström basis Φ = K_{TM} L_{MM}^{-T} (M = 16 inducing points) followed by in-sample orthogonal rotation V. Drops dimension from 49D to 23D with diagonal conditional Hessian."

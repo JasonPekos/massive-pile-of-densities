@@ -34,7 +34,7 @@
       "label": "Centered (μ, τ, θ)",
       "variant_dir": "centered",
       "relation": "canonical",
-      "suites": ["core", "ablation:reparam"],
+      "suites": ["core", "battery:reparam"],
       "pathologies": ["funnel", "varying_curvature", "hierarchical_shrinkage"],
       "description": "Centered hierarchy θ_j ~ Normal(μ, τ). Exhibits the famous small-τ funnel when σ_j is large relative to τ."
     },
@@ -44,7 +44,7 @@
       "variant_dir": "noncentered",
       "relation": "exact_reparameterization",
       "reference_variant": "centered",
-      "suites": ["core", "ablation:reparam"],
+      "suites": ["core", "battery:reparam"],
       "pathologies": ["hierarchical_shrinkage", "exact_reparam_baseline"],
       "description": "Non-centered diffeomorphism z_j ~ Normal(0, 1), θ_j = μ + τ·z_j. Decouples τ from z_j, eliminating the small-τ funnel while defining the exact same pushforward posterior."
     }
