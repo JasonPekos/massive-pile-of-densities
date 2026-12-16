@@ -47,18 +47,27 @@ flowchart TD
     N --> p_si
     beta --> p_si
     dt --> p_si
+    I_cur_2 --> p_si
     dt --> p_ir
     gamma --> p_ir
     S --> dSI
     p_si --> dSI
+    S_2 --> dSI
     I_cur --> dIR
     p_ir --> dIR
+    I_cur_2 --> dIR
     dSI --> n_si
     dIR --> n_ir
+    S --> S_2
     n_si --> S_2
+    S_2 --> S_2
+    I_cur --> I_cur_2
     n_ir --> I_cur_2
     n_si --> I_cur_2
+    I_cur_2 --> I_cur_2
+    R --> R_2
     n_ir --> R_2
+    R_2 --> R_2
     S_2 --> S_traj
     I_cur_2 --> I_traj
     R_2 --> R_traj

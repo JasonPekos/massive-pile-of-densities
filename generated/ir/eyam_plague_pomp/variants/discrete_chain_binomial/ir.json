@@ -40,6 +40,10 @@
       "to": "p_si"
     },
     {
+      "from": "I_cur_2",
+      "to": "p_si"
+    },
+    {
       "from": "dt",
       "to": "p_ir"
     },
@@ -56,11 +60,19 @@
       "to": "dSI"
     },
     {
+      "from": "S_2",
+      "to": "dSI"
+    },
+    {
       "from": "I_cur",
       "to": "dIR"
     },
     {
       "from": "p_ir",
+      "to": "dIR"
+    },
+    {
+      "from": "I_cur_2",
       "to": "dIR"
     },
     {
@@ -72,10 +84,22 @@
       "to": "n_ir"
     },
     {
+      "from": "S",
+      "to": "S_2"
+    },
+    {
       "from": "n_si",
       "to": "S_2"
     },
     {
+      "from": "S_2",
+      "to": "S_2"
+    },
+    {
+      "from": "I_cur",
+      "to": "I_cur_2"
+    },
+    {
       "from": "n_ir",
       "to": "I_cur_2"
     },
@@ -84,7 +108,19 @@
       "to": "I_cur_2"
     },
     {
+      "from": "I_cur_2",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "R",
+      "to": "R_2"
+    },
+    {
       "from": "n_ir",
+      "to": "R_2"
+    },
+    {
+      "from": "R_2",
       "to": "R_2"
     },
     {
@@ -263,7 +299,8 @@
         "I_cur",
         "N",
         "beta",
-        "dt"
+        "dt",
+        "I_cur_2"
       ],
       "expr": "clamp(1.0 - exp((-beta * I_cur * dt[k]) / N), 1.0e-12, 1.0 - 1.0e-12)",
       "id": "p_si",
@@ -285,7 +322,8 @@
     {
       "direct_parents": [
         "S",
-        "p_si"
+        "p_si",
+        "S_2"
       ],
       "expr": "Binomial(S, p_si)",
       "id": "dSI",
@@ -296,7 +334,8 @@
     {
       "direct_parents": [
         "I_cur",
-        "p_ir"
+        "p_ir",
+        "I_cur_2"
       ],
       "expr": "Binomial(I_cur, p_ir)",
       "id": "dIR",
@@ -326,7 +365,9 @@
     },
     {
       "direct_parents": [
-        "n_si"
+        "S",
+        "n_si",
+        "S_2"
       ],
       "expr": "S - n_si",
       "id": "S_2",
@@ -336,8 +377,10 @@
     },
     {
       "direct_parents": [
+        "I_cur",
         "n_ir",
-        "n_si"
+        "n_si",
+        "I_cur_2"
       ],
       "expr": "(I_cur + n_si) - n_ir",
       "id": "I_cur_2",
@@ -347,7 +390,9 @@
     },
     {
       "direct_parents": [
-        "n_ir"
+        "R",
+        "n_ir",
+        "R_2"
       ],
       "expr": "R + n_ir",
       "id": "R_2",
@@ -466,10 +511,14 @@
   "stochastic_parents": {
     "beta": [],
     "dIR": [
+      "dIR",
+      "dSI",
       "gamma"
     ],
     "dSI": [
-      "beta"
+      "beta",
+      "dIR",
+      "dSI"
     ],
     "eps": [],
     "gamma": [],

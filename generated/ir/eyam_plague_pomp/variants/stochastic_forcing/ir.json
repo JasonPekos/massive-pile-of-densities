@@ -80,6 +80,10 @@
       "to": "S_2"
     },
     {
+      "from": "S",
+      "to": "S_2"
+    },
+    {
       "from": "dt",
       "to": "S_2"
     },
@@ -92,6 +96,22 @@
       "to": "S_2"
     },
     {
+      "from": "I_cur_2",
+      "to": "S_2"
+    },
+    {
+      "from": "R_2",
+      "to": "S_2"
+    },
+    {
+      "from": "S_2",
+      "to": "S_2"
+    },
+    {
+      "from": "I_cur",
+      "to": "I_cur_2"
+    },
+    {
       "from": "N",
       "to": "I_cur_2"
     },
@@ -100,7 +120,7 @@
       "to": "I_cur_2"
     },
     {
-      "from": "S_2",
+      "from": "S",
       "to": "I_cur_2"
     },
     {
@@ -117,6 +137,18 @@
     },
     {
       "from": "I_cur_2",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "R_2",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "S_2",
+      "to": "I_cur_2"
+    },
+    {
+      "from": "I_cur",
       "to": "R_2"
     },
     {
@@ -124,7 +156,11 @@
       "to": "R_2"
     },
     {
-      "from": "S_2",
+      "from": "R",
+      "to": "R_2"
+    },
+    {
+      "from": "S",
       "to": "R_2"
     },
     {
@@ -137,6 +173,18 @@
     },
     {
       "from": "log_beta",
+      "to": "R_2"
+    },
+    {
+      "from": "I_cur_2",
+      "to": "R_2"
+    },
+    {
+      "from": "R_2",
+      "to": "R_2"
+    },
+    {
+      "from": "S_2",
       "to": "R_2"
     },
     {
@@ -328,9 +376,13 @@
         "I_cur",
         "N",
         "R",
+        "S",
         "dt",
         "gamma",
-        "log_beta"
+        "log_beta",
+        "I_cur_2",
+        "R_2",
+        "S_2"
       ],
       "expr": "_sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)",
       "id": "S_2",
@@ -340,12 +392,16 @@
     },
     {
       "direct_parents": [
+        "I_cur",
         "N",
         "R",
-        "S_2",
+        "S",
         "dt",
         "gamma",
-        "log_beta"
+        "log_beta",
+        "I_cur_2",
+        "R_2",
+        "S_2"
       ],
       "expr": "_sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)",
       "id": "I_cur_2",
@@ -355,12 +411,16 @@
     },
     {
       "direct_parents": [
-        "I_cur_2",
+        "I_cur",
         "N",
-        "S_2",
+        "R",
+        "S",
         "dt",
         "gamma",
-        "log_beta"
+        "log_beta",
+        "I_cur_2",
+        "R_2",
+        "S_2"
       ],
       "expr": "_sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)",
       "id": "R_2",

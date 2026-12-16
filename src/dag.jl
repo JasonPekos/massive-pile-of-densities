@@ -47,16 +47,23 @@ Base.@kwdef struct _DAGBuilder
     plates::Vector{DAGPlate} = DAGPlate[]
     latest::Dict{Symbol,Int} = Dict()
     counts::Dict{Symbol,Int} = Dict()
-    loop_vars::Set{Symbol} = Set()
+    loop_vars::Vector{Symbol} = []
+    reads::Vector{Tuple{Int,Symbol,Int}} = []  # reader, name, binding
 end
 
-function _record!(b, sym, kind, expr, plate, used; indexed=false)
-    parents = [b.nodes[b.latest[s]].id for s in sort!(collect(used))
-               if haskey(b.latest, s) && s ∉ b.loop_vars]
+function _record!(b, sym, kind, expr, plate, used; indexed=false, bindings=b.latest)
+    # Indexed writes share one node.
+    next = length(b.nodes) + 1
+    i = indexed ? get(b.latest, sym, next) : next
+    parents = String[]
+    for name in sort!(collect(used))
+        name in b.loop_vars && continue
+        source = get(bindings, name, 0)
+        source != 0 && push!(parents, b.nodes[source].id)
+        isempty(b.loop_vars) || push!(b.reads, (i, name, source))
+    end
 
-    # Indexed writes share one node, including a chain's dependence on its previous state.
-    if indexed && haskey(b.latest, sym)
-        i = b.latest[sym]
+    if i != next
         old = b.nodes[i]
         if old.kind != "deterministic"
             kind = old.kind
@@ -90,26 +97,40 @@ end
 
 function _loop!(b, kind, index, range, body, parent)
     plate = _plate!(b, kind, index, _expr_str(range), parent)
+    first_node = length(b.nodes) + 1
+    first_read = length(b.reads) + 1
     push!(b.loop_vars, index)
     _walk!(b, body, plate)
-    delete!(b.loop_vars, index)
+    pop!(b.loop_vars)
+
+    # A read before the first write sees the initial value on the first
+    # iteration and the loop's final assignment on subsequent iterations.
+    if kind == "for"
+        for (reader, name, source) in @view b.reads[first_read:end]
+            last = get(b.latest, name, 0)
+            source < first_node <= last || continue
+            parents = b.nodes[reader].direct_parents
+            id = b.nodes[last].id
+            id in parents || push!(parents, id)
+        end
+    end
+    isempty(b.loop_vars) && empty!(b.reads)
 end
 
 function _walk!(b, stmt, plate)
     if stmt isa WX.Sample || stmt isa WX.Observe
         lhs = stmt.lhs
-        sym = stmt isa WX.Sample ? stmt.lhs_top_level_symbol : WX.get_top_level_symbol(lhs)
         indexed = !(lhs isa Symbol)
         used = WrenCore.get_used_symbols(stmt.rhs)
-        if stmt isa WX.Observe
-            delete!(used, sym)
-            if haskey(b.latest, sym) && b.nodes[b.latest[sym]].kind == "data"
-                sym = Symbol("obs_", sym)
-            end
-            kind = "observed"
-        else
+        if stmt isa WX.Sample
+            sym = stmt.lhs_top_level_symbol
             kind = sym in b.conditioned ? "observed" : "latent"
             union!(used, WrenCore.get_lhs_index_symbols(lhs))
+        else
+            # @observe reads both sides and never assigns to the observed value.
+            sym = Symbol("obs_", WX.get_top_level_symbol(lhs))
+            kind = "observed"
+            union!(used, WrenCore.get_used_symbols(lhs))
         end
         _record!(b, sym, kind, _expr_str(stmt.rhs), plate, used; indexed)
     elseif stmt isa WX.IID
@@ -135,8 +156,13 @@ function _walk_expr!(b, ex, plate)
         indexed = lhs isa ExprLike && lhs.head == :ref
         used = WrenCore.get_used_symbols(rhs)
         !indexed && :undef in used && return  # Skip array preallocation.
-        for sym in _assigned_symbols(lhs)
-            _record!(b, sym, "deterministic", _expr_str(rhs), plate, setdiff(used, (sym,)); indexed)
+        symbols = _assigned_symbols(lhs)
+        indexed && union!(used, WrenCore.get_lhs_index_symbols(_clean_expr(lhs)))
+        ex.head != :(=) && !indexed && union!(used, symbols)
+        # Destructuring reads every input before writing any output.
+        bindings = length(symbols) > 1 ? copy(b.latest) : b.latest
+        for sym in symbols
+            _record!(b, sym, "deterministic", _expr_str(rhs), plate, used; indexed, bindings)
         end
     elseif ex.head == :for
         iter, body = ex.args
