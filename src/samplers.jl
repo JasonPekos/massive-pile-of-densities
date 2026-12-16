@@ -288,6 +288,14 @@ end
     return (x1=x1, x2=x2, x3=x3)
 end
 
+@wren function _test_positive_param()
+    # s lives on (0, ∞), so samplers working in unconstrained space need its log-Jacobian.
+    # E[x] = E[s] = 2. Dropping the Jacobian turns s into Gamma(1, 1), giving E[x] = 1.
+    s ~ Gamma(2.0, 1.0)
+    x ~ Normal(s, 1.0)
+    return (s=s, x=x)
+end
+
 @wren function _test_mixed_beta_binom(y_obs, n_trials)
     # Exact Beta(2, 2) + Binomial(n_trials, p) posterior + discrete latent k ~ Binomial(8, p)
     p ~ Beta(2.0, 2.0)
@@ -303,7 +311,7 @@ Anti-slop mathematical correctness checks for sampler plugins (designed to gate
 agent-submitted sampler PRs before running full benchmarks):
   1. Metadata schema (`id`, `name`, `short_name`, `family`, `tier`, `requires`, `sources`).
   2. Correlated 3D Gaussian convergence check (exact analytical means & variances).
-  3. Stationarity / invariance smoke check (verifies sampler stays stationary & finite).
+  3. Positive-parameter check (catches a missing change-of-variables Jacobian).
   4. Mixed discrete-continuous check (if sampler declares `"mixed"` support).
 """
 function verify_sampler(plugin::SamplerPlugin; seed::Int=2026)
@@ -318,7 +326,7 @@ function verify_sampler(plugin::SamplerPlugin; seed::Int=2026)
     schema_ok || push!(msgs, "samplers/$(plugin.id)/meta.json missing required fields or id mismatch")
     push!(checks, "meta_schema" => schema_ok)
 
-    # 2. Exact 3D correlated Gaussian convergence check (catches flipped signs / broken MH / missing Jacobians!)
+    # 2. Exact 3D correlated Gaussian convergence check (catches flipped signs / broken MH)
     m_gauss = _test_corr_gaussian()
     t_gauss = build_density_target(m_gauss; id="_test_corr_gaussian", support="continuous", differentiable=true, seed=seed)
     compat, reason = is_compatible(plugin, t_gauss)
@@ -348,11 +356,25 @@ function verify_sampler(plugin::SamplerPlugin; seed::Int=2026)
             gauss_ok = false
         end
         push!(checks, "gaussian_moments_check" => gauss_ok)
+
+        # 3. Missing-Jacobian check. Plugins return draws in different spaces, so only look at
+        #    x, which is the same in both.
+        jac_ok = false
+        try
+            t_pos = build_density_target(_test_positive_param(); id="_test_positive_param", seed=seed)
+            res = run_sampler_plugin(plugin, t_pos; n_warmup=500, n_samples=20_000, seed=seed + 300)
+            ex = mean(@view res.draws[:, 2])
+            jac_ok = abs(ex - 2.0) < 0.5
+            push!(msgs, "Positive parameter $(jac_ok ? "OK" : "failure"): E[x]=$(round(ex; digits=3)) (true 2.0, 1.0 without Jacobian)")
+        catch err
+            push!(msgs, "Positive-parameter check threw: $(sprint(showerror, err))")
+        end
+        push!(checks, "jacobian_check" => jac_ok)
     else
-        push!(msgs, "Skipped continuous Gaussian check ($reason)")
+        push!(msgs, "Skipped continuous checks ($reason)")
     end
 
-    # 3. Mixed discrete-continuous check (if sampler claims mixed support)
+    # 4. Mixed discrete-continuous check (if sampler claims mixed support)
     allowed_supports = String.(get(get(plugin.meta, "requires", Dict()), "support", ["continuous"]))
     if "mixed" in allowed_supports
         m_mix = _test_mixed_beta_binom(7, 10)

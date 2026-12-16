@@ -8,7 +8,7 @@ Currently a bit of a slop-pile, but the idea is the construct a benchmark reposi
 
 3. **3-level sampler plugin interface** (`L0` prior-only, `L1` `LogDensityProblems` black-box, `L2` Wren IR & DAG-aware), with some attempt to catch issues here in CI, as well.
 
-4. **Hard, diverse targets** beyond `posteriordb`'s Stan-friendly GLM bias (astronomy, conditioned SDEs / $h$-transforms, closed-universe procedural textures, GP decomposition families, discrete-state POMPs).
+4. **Hard, diverse targets** beyond `posteriordb`'s Stan-friendly GLM bias (astronomy, closed-universe procedural textures, GP decomposition families, discrete-state POMPs).
 
 > **Status:** Early design prototype. Layout, schema, and model conventions are intentionally lightweight so we can iterate before locking them down.
 
@@ -32,8 +32,7 @@ massive-pile-of-densities/
 │   ├── DensityPile.jl             # Core library entrypoint
 │   ├── dag.jl                     # Wren IR (`model.stmts`) -> plated DAG (JSON + Mermaid)
 │   ├── dag_layout.jl              # Mathematical equivalence proof for LLM-authored dag.json
-│   ├── target.jl                  # L0 / L1 (`CountingLogDensity`) / L2 (`WrenTarget`) sampler API
-│   ├── sampler_registry.jl        # Sampler plugin loader & anti-slop correctness suite
+│   ├── samplers.jl                # Sampler API (`DensityTarget`), plugin loader & correctness checks
 │   ├── bench.jl                   # Multi-sampler benchmarking runner
 │   ├── models.jl                  # Load problems and variant presets
 │   ├── calibration.jl             # Compare simulated draws with density ratios
@@ -57,7 +56,7 @@ massive-pile-of-densities/
 ├── samplers/                      # USER-AUTHORED sampler plugins (L0 / L1 / L2)
 │   └── <sampler_id>/
 │       ├── meta.json              # Level, requirements (gradient/differentiable/discrete), citation
-│       └── sampler.jl             # `run_sampler(target; n_samples, n_warmup, seed, ...)`
+│       └── sampler.jl             # `sample_target(rng, target, config)`
 ├── generated/                     # MACHINE / CI-DERIVED ONLY (do not edit by hand)
 │   ├── ir/                        # Auto-generated ir.json + ir.mmd mirroring models/
 │   └── benchmarks/                # Cached per-variant sampler benchmark summaries
@@ -67,7 +66,7 @@ massive-pile-of-densities/
     └── pages.yml                  # GitHub Pages deployment for the gallery
 ```
 
-## Starter Prototype Problems (7 Problems / 14 Variants)
+## Starter Prototype Problems (6 Problems / 13 Variants)
 
 | Problem | Domain | Tier | Key Pathologies |
 | :--- | :--- | :---: | :--- |
@@ -76,7 +75,6 @@ massive-pile-of-densities/
 | `eight_schools` | Hierarchical Meta-Analysis | 1 | Centered vs. non-centered small-$\tau$ funnel (exact pushforward verified) |
 | `eyam_plague_pomp` | Epidemiology (POMP) | 2 | 1666 Eyam plague $(S, I, R)$ 3-category Multinomial: discrete chain-binomial (mixed/HMC-incompatible) + continuous stochastic-forcing |
 | `neals_funnel` | Synthetic Geometry | 1 | Centered vs. non-centered 10D funnel (exact pushforward verified; no observations) |
-| `obstacle_brownian_bridge` | Stochastic Processes (SDE / $h$-transform) | 2 | Topological bimodality around obstacle, $O(M/T)$ bridge precision stiffness |
 | `texture_gabor_field` | Closed-Universe Texture Synthesis | 1 | $K!$ permutation symmetry, spatial-frequency corrugation, non-convex inverse rendering |
 
 ## Quick Start
@@ -85,7 +83,7 @@ massive-pile-of-densities/
 # Regenerate derived IR graphs into generated/ir/ from Wren IR
 julia --project=. scripts/build_ir.jl
 
-# Run the full model verification suite (14/14 variants; includes ForwardDiff, Mooncake, Enzyme & Barker calibration)
+# Run the full model verification suite (13/13 variants; includes ForwardDiff, Mooncake, Enzyme & Barker calibration)
 julia --project=. scripts/verify_all.jl
 julia --project=. scripts/verify_all.jl --fast  # quick local pass skipping Mooncake/Enzyme compilation
 
