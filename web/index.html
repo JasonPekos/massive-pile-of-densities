@@ -48,7 +48,7 @@
 
       <div class="doc-card">
         <h2>Running Verification &amp; Benchmarks Locally</h2>
-        <pre><code class="language-bash"># 1. Verify all models (ForwardDiff/FD, Mooncake, Enzyme, pushforward proofs, Geweke, Pretty DAG IR proofs)
+        <pre><code class="language-bash"># 1. Verify all models (ForwardDiff/FD, Mooncake, Enzyme, pushforward proofs, Barker joint calibration, Pretty DAG IR proofs)
 julia --project=. scripts/verify_all.jl
 
 # 2. Verify all sampler plugins (3D correlated Gaussian + mixed Beta-Binomial correctness checks)
@@ -81,7 +81,7 @@ julia --project=. scripts/build_site.jl</code></pre>
       <div class="doc-card">
         <h2>Design Principles</h2>
         <ul>
-          <li><strong>Model-agnostic, externally verifiable CI:</strong> Every model is verified without duplicating hand-written log-joints: multi-backend AD cross-checks (<code>ForwardDiff</code> vs. central FD, <code>Mooncake</code>, and <code>Enzyme</code>), parallel-chain zero-burn-in Geweke prior stationarity checks, and exact constrained-scale pushforward proofs.</li>
+          <li><strong>Model-agnostic, externally verifiable CI:</strong> Every model is verified without duplicating hand-written log-joints: multi-backend AD cross-checks (<code>ForwardDiff</code> vs. central FD, <code>Mooncake</code>, and <code>Enzyme</code>), exact 2-point Barker joint-calibration checks (<code>decondition</code> forward simulation vs. <code>logjoint</code>), and exact constrained-scale pushforward proofs.</li>
           <li><strong>Exact pushforward proofs:</strong> Paired reparameterizations (centered ↔ non-centered funnels, function-space ↔ weight-space ↔ in-sample orthogonalized GPs) are proven equivalent in CI via change-of-variables log p_B(z) = log p_A(T(z)) + log|det J_T(z)|.</li>
           <li><strong>IR-verified Pretty DAGs:</strong> Wren's intermediate representation (<code>model.stmts</code>) is the ground truth. LLM-authored presentation files (<code>pretty_dag.json</code>, tagged <code>"provenance": "llm_ir_verified"</code>) are checked in CI to preserve exact stochastic parent sets, plate membership, and node kinds.</li>
           <li><strong>Clean Authored vs. Derived Separation:</strong> User-authored models and samplers live in <code>models/</code> and <code>samplers/</code>; machine/CI-computed DAG exports and benchmark summaries live in <code>generated/</code> (marked <code>linguist-generated=true</code> in <code>.gitattributes</code>).</li>

@@ -31,7 +31,7 @@ flowchart TD
         I_traj["I_traj: I_cur"]
         R_traj["R_traj: R"]
         probs["probs: [(1.0 - eps) * (S / N) + eps / 3.0, (1.0 - eps) * (I_c..."]
-        obs_obs_mat(["obs_obs_mat: Multinomial(N, probs)"])
+        obs_mat(["obs_mat: Multinomial(N, probs)"])
     end
 
     dt --> T
@@ -75,10 +75,10 @@ flowchart TD
     R_2 --> probs
     S_2 --> probs
     eps --> probs
-    N --> obs_obs_mat
-    probs --> obs_obs_mat
+    N --> obs_mat
+    probs --> obs_mat
 
     class gamma,sigma_beta,eps,log_beta1,log_beta latent
-    class obs_obs_mat observed
+    class obs_mat observed
     class T,T_el,S,I_cur,R,S_2,I_cur_2,R_2,S_traj,I_traj,R_traj,probs deterministic
     class dt,S0,I0,R0,N data

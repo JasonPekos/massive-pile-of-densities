@@ -19,7 +19,7 @@ flowchart TD
     s2["s2: sigma * sigma"]
     L["L: (cholesky(Symmetric(K_obs))).L"]
     mu["mu: fill(intercept, length(t_obs))"]
-    obs_y_obs(["obs_y_obs: MvNormalScale(mu, L)"])
+    y_obs(["y_obs: MvNormalScale(mu, L)"])
     subgraph plate_1["for i in eachindex(t_obs)"]
         K_obs["K_obs: s2"]
     end
@@ -37,10 +37,10 @@ flowchart TD
     K_obs --> L
     intercept --> mu
     t_obs --> mu
-    L --> obs_y_obs
-    mu --> obs_y_obs
+    L --> y_obs
+    mu --> y_obs
 
     class intercept,alpha_trend,ell_trend,alpha_qp,ell_per,ell_decay,sigma latent
-    class obs_y_obs observed
+    class y_obs observed
     class K,K_obs,s2,L,mu deterministic
     class t_obs,period data

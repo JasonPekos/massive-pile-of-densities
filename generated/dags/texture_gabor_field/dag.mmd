@@ -11,6 +11,7 @@ flowchart TD
     mu0(("mu0: Normal(0.0, 1.0)"))
     sigma(("sigma: HalfNormal(0.0, 0.5)"))
     img_pred["img_pred: _render_gabor_patch(gx, gy, mu0, amp, freq, theta, ..."]
+    n_pix["n_pix: length(gx)"]
     subgraph plate_1["iid (K)"]
         amp(("amp: HalfNormal(0.0, 1.5)"))
         freq(("freq: LogNormal(0.4, 0.6)"))
@@ -20,8 +21,8 @@ flowchart TD
         cy(("cy: Normal(0.0, 0.6)"))
         scale(("scale: LogNormal(-0.3, 0.4)"))
     end
-    subgraph plate_2["@batch i in eachindex(pixels)"]
-        obs_pixels(["obs_pixels: Normal(img_pred[i], sigma)"])
+    subgraph plate_2["@batch i in 1:n_pix"]
+        pixels(["pixels: Normal(img_pred[i], sigma)"])
     end
 
     amp --> img_pred
@@ -34,10 +35,11 @@ flowchart TD
     phase --> img_pred
     scale --> img_pred
     theta --> img_pred
-    img_pred --> obs_pixels
-    sigma --> obs_pixels
+    gx --> n_pix
+    img_pred --> pixels
+    sigma --> pixels
 
     class mu0,sigma,amp,freq,theta,phase,cx,cy,scale latent
-    class obs_pixels observed
-    class img_pred deterministic
+    class pixels observed
+    class img_pred,n_pix deterministic
     class gx,gy data

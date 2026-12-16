@@ -2,7 +2,6 @@
   "args": [
     "gx",
     "gy",
-    "pixels",
     "K"
   ],
   "edges": [
@@ -47,12 +46,16 @@
       "to": "img_pred"
     },
     {
+      "from": "gx",
+      "to": "n_pix"
+    },
+    {
       "from": "img_pred",
-      "to": "obs_pixels"
+      "to": "pixels"
     },
     {
       "from": "sigma",
-      "to": "obs_pixels"
+      "to": "pixels"
     }
   ],
   "model": "texture_gabor_field",
@@ -166,14 +169,24 @@
     },
     {
       "direct_parents": [
+        "gx"
+      ],
+      "expr": "length(gx)",
+      "id": "n_pix",
+      "kind": "deterministic",
+      "plate_id": null,
+      "symbol": "n_pix"
+    },
+    {
+      "direct_parents": [
         "img_pred",
         "sigma"
       ],
       "expr": "Normal(img_pred[i], sigma)",
-      "id": "obs_pixels",
+      "id": "pixels",
       "kind": "observed",
       "plate_id": "plate_2",
-      "symbol": "obs_pixels"
+      "symbol": "pixels"
     }
   ],
   "plates": [
@@ -189,9 +202,9 @@
       "id": "plate_2",
       "index_var": "i",
       "kind": "batch",
-      "label": "@batch i in eachindex(pixels)",
+      "label": "@batch i in 1:n_pix",
       "parent_plate": null,
-      "range_expr": "eachindex(pixels)"
+      "range_expr": "1:n_pix"
     }
   ],
   "stochastic_parents": {
@@ -200,7 +213,8 @@
     "cy": [],
     "freq": [],
     "mu0": [],
-    "obs_pixels": [
+    "phase": [],
+    "pixels": [
       "amp",
       "cx",
       "cy",
@@ -211,7 +225,6 @@
       "sigma",
       "theta"
     ],
-    "phase": [],
     "scale": [],
     "sigma": [],
     "theta": []

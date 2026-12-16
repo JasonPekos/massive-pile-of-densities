@@ -26,31 +26,31 @@
     },
     {
       "from": "log_beta1",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "log_beta_2",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "log_beta_T",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "sigma_beta",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "gamma",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "eps",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "N",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     }
   ],
   "ellipses": [
@@ -123,8 +123,8 @@
       "y": 134
     },
     {
-      "id": "obs_obs_mat",
-      "ir_id": "obs_obs_mat",
+      "id": "obs_mat",
+      "ir_id": "obs_mat",
       "kind": "observed",
       "label": "y",
       "plate": null,

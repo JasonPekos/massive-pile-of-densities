@@ -45,11 +45,11 @@
     },
     {
       "from": "f",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     },
     {
       "from": "sigma",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     }
   ],
   "height": 345,
@@ -155,8 +155,8 @@
       "y": 148
     },
     {
-      "id": "obs_y_obs",
-      "ir_id": "obs_y_obs",
+      "id": "y_obs",
+      "ir_id": "y_obs",
       "kind": "observed",
       "label": "y",
       "plate": "plate_obs",

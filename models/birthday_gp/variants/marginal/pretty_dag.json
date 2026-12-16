@@ -41,11 +41,11 @@
     },
     {
       "from": "K_obs",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     },
     {
       "from": "intercept",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     }
   ],
   "height": 310,
@@ -151,8 +151,8 @@
       "y": 248
     },
     {
-      "id": "obs_y_obs",
-      "ir_id": "obs_y_obs",
+      "id": "y_obs",
+      "ir_id": "y_obs",
       "kind": "observed",
       "label": "y",
       "plate": null,

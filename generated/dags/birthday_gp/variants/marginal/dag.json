@@ -1,7 +1,6 @@
 {
   "args": [
     "t_obs",
-    "y_obs",
     "period"
   ],
   "edges": [
@@ -59,11 +58,11 @@
     },
     {
       "from": "L",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     },
     {
       "from": "mu",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     }
   ],
   "model": "birthday_gp_marginal",
@@ -204,10 +203,10 @@
         "mu"
       ],
       "expr": "MvNormalScale(mu, L)",
-      "id": "obs_y_obs",
+      "id": "y_obs",
       "kind": "observed",
       "plate_id": null,
-      "symbol": "obs_y_obs"
+      "symbol": "y_obs"
     }
   ],
   "plates": [
@@ -227,7 +226,8 @@
     "ell_per": [],
     "ell_trend": [],
     "intercept": [],
-    "obs_y_obs": [
+    "sigma": [],
+    "y_obs": [
       "alpha_qp",
       "alpha_trend",
       "ell_decay",
@@ -235,7 +235,6 @@
       "ell_trend",
       "intercept",
       "sigma"
-    ],
-    "sigma": []
+    ]
   }
 }

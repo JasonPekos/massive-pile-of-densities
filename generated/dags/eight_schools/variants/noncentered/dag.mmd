@@ -14,16 +14,16 @@ flowchart TD
         z(("z: Normal(0.0, 1.0)"))
     end
     subgraph plate_2["@batch j in 1:J"]
-        obs_y(["obs_y: Normal(theta[j], sigma[j])"])
+        y(["y: Normal(theta[j], sigma[j])"])
     end
 
     mu --> theta
     tau --> theta
     z --> theta
-    sigma --> obs_y
-    theta --> obs_y
+    sigma --> y
+    theta --> y
 
     class mu,tau,z latent
-    class obs_y observed
+    class y observed
     class theta deterministic
     class sigma data

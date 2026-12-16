@@ -23,7 +23,7 @@ function _obstacle_drift(x, y, lambda_x, lambda_y, obs_amp, obs_width)
 end
 
 @wren function obstacle_brownian_bridge(
-    x_start, y_start, x_end, y_end, T, M, sigma, lambda_x, lambda_y, obs_amp, obs_width
+    x_start, y_start, T, M, sigma, lambda_x, lambda_y, obs_amp, obs_width
 )
     dt = T / (M + 1)
     step_sd = sigma * sqrt(dt)
@@ -46,8 +46,8 @@ end
 
     # Bridge conditioning at terminal endpoint (x_end, y_end)
     bxM, byM = _obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp, obs_width)
-    @observe x_end ~ Normal(x[M] + dt * bxM, step_sd)
-    @observe y_end ~ Normal(y[M] + dt * byM, step_sd)
+    x_end ~ Normal(x[M] + dt * bxM, step_sd)
+    y_end ~ Normal(y[M] + dt * byM, step_sd)
 
     return (x=x, y=y)
 end
@@ -56,8 +56,6 @@ function build_model(data::AbstractDict)
     return obstacle_brownian_bridge(
         Float64(data["x_start"]),
         Float64(data["y_start"]),
-        Float64(data["x_end"]),
-        Float64(data["y_end"]),
         Float64(data["T"]),
         Int(data["M"]),
         Float64(data["sigma"]),
@@ -65,5 +63,8 @@ function build_model(data::AbstractDict)
         Float64(data["lambda_y"]),
         Float64(data["obs_amp"]),
         Float64(data["obs_width"]),
+    ) | (
+        x_end=Float64(data["x_end"]),
+        y_end=Float64(data["y_end"]),
     )
 end

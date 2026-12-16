@@ -20,7 +20,7 @@ flowchart TD
     mu["mu: fill(intercept, length(t_all))"]
     f(("f: MvNormalScale(mu, L)"))
     subgraph plate_1["@batch i in 1:n_obs"]
-        obs_y_obs(["obs_y_obs: Normal(f[i], sigma)"])
+        y_obs(["y_obs: Normal(f[i], sigma)"])
     end
 
     alpha_qp --> K
@@ -35,10 +35,10 @@ flowchart TD
     t_all --> mu
     L --> f
     mu --> f
-    f --> obs_y_obs
-    sigma --> obs_y_obs
+    f --> y_obs
+    sigma --> y_obs
 
     class intercept,alpha_trend,ell_trend,alpha_qp,ell_per,ell_decay,sigma,f latent
-    class obs_y_obs observed
+    class y_obs observed
     class K,L,mu deterministic
     class t_all,period data

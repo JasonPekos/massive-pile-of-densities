@@ -17,11 +17,11 @@
     },
     {
       "from": "theta",
-      "to": "obs_y"
+      "to": "y"
     },
     {
       "from": "sigma",
-      "to": "obs_y"
+      "to": "y"
     }
   ],
   "height": 300,
@@ -57,8 +57,8 @@
       "y": 156
     },
     {
-      "id": "obs_y",
-      "ir_id": "obs_y",
+      "id": "y",
+      "ir_id": "y",
       "kind": "observed",
       "label": "y",
       "plate": "plate_j",

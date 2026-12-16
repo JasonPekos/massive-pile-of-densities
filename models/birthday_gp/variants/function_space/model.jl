@@ -8,7 +8,7 @@ using Wren.Dists
 
 include(joinpath(@__DIR__, "..", "..", "kernels.jl"))
 
-@wren function birthday_gp_function_space(t_all, y_obs, n_obs, period)
+@wren function birthday_gp_function_space(t_all, n_obs, period)
     intercept ~ Normal(0.0, 1.0)
     alpha_trend ~ HalfNormal(0.0, 1.0)
     ell_trend ~ LogNormal(0.6, 0.6)
@@ -22,8 +22,9 @@ include(joinpath(@__DIR__, "..", "..", "kernels.jl"))
     mu = fill(intercept, length(t_all))
     f ~ MvNormalScale(mu, L)
 
+    y_obs = Vector{Float64}(undef, n_obs)
     @batch for i in 1:n_obs
-        @observe y_obs[i] ~ Normal(f[i], sigma)
+        y_obs[i] ~ Normal(f[i], sigma)
     end
 
     return (f=f, sigma=sigma)
@@ -32,7 +33,6 @@ end
 build_model(data::AbstractDict, _cfg::AbstractDict=Dict()) =
     birthday_gp_function_space(
         Float64.(data["t_all"]),
-        Float64.(data["y_obs"]),
         Int(data["N_obs"]),
         Float64(data["period"]),
-    )
+    ) | (y_obs=Float64.(data["y_obs"]),)

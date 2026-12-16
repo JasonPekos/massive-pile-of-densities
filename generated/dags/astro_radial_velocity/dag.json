@@ -1,7 +1,6 @@
 {
   "args": [
     "t",
-    "rv",
     "rv_err"
   ],
   "edges": [
@@ -51,11 +50,11 @@
     },
     {
       "from": "total_sd",
-      "to": "obs_rv"
+      "to": "rv"
     },
     {
       "from": "v_pred",
-      "to": "obs_rv"
+      "to": "rv"
     }
   ],
   "model": "astro_radial_velocity",
@@ -185,10 +184,10 @@
         "v_pred"
       ],
       "expr": "Normal(v_pred[i], total_sd[i])",
-      "id": "obs_rv",
+      "id": "rv",
       "kind": "observed",
       "plate_id": "plate_1",
-      "symbol": "obs_rv"
+      "symbol": "rv"
     }
   ],
   "plates": [
@@ -207,7 +206,8 @@
     "e": [],
     "gamma": [],
     "log_P": [],
-    "obs_rv": [
+    "omega": [],
+    "rv": [
       "K",
       "M0",
       "e",
@@ -216,7 +216,6 @@
       "omega",
       "sigma_jit"
     ],
-    "omega": [],
     "sigma_jit": []
   }
 }

@@ -63,19 +63,19 @@
     },
     {
       "from": "x_M",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "y_M",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "x_M",
-      "to": "obs_y_end"
+      "to": "y_end"
     },
     {
       "from": "y_M",
-      "to": "obs_y_end"
+      "to": "y_end"
     }
   ],
   "ellipses": [
@@ -173,8 +173,8 @@
       "y": 182
     },
     {
-      "id": "obs_x_end",
-      "ir_id": "obs_x_end",
+      "id": "x_end",
+      "ir_id": "x_end",
       "kind": "observed",
       "label": "x",
       "plate": null,
@@ -183,8 +183,8 @@
       "y": 86
     },
     {
-      "id": "obs_y_end",
-      "ir_id": "obs_y_end",
+      "id": "y_end",
+      "ir_id": "y_end",
       "kind": "observed",
       "label": "y",
       "plate": null,

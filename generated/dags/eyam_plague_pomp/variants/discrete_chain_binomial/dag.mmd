@@ -36,7 +36,7 @@ flowchart TD
         r_pos["r_pos: max(R, 0)"]
         tot["tot: max(s_pos + i_pos + r_pos, 1)"]
         probs["probs: [(1.0 - eps) * (s_pos / tot) + eps / 3.0, (1.0 - eps) ..."]
-        obs_obs_mat(["obs_obs_mat: Multinomial(N, probs)"])
+        obs_mat(["obs_mat: Multinomial(N, probs)"])
     end
 
     dt --> T
@@ -73,10 +73,10 @@ flowchart TD
     r_pos --> probs
     s_pos --> probs
     tot --> probs
-    N --> obs_obs_mat
-    probs --> obs_obs_mat
+    N --> obs_mat
+    probs --> obs_mat
 
     class beta,gamma,eps,dSI,dIR latent
-    class obs_obs_mat observed
+    class obs_mat observed
     class T,S,I_cur,R,p_si,p_ir,n_si,n_ir,S_2,I_cur_2,R_2,S_traj,I_traj,R_traj,s_pos,i_pos,r_pos,tot,probs deterministic
     class dt,S0,I0,R0,N data

@@ -10,7 +10,7 @@
 using Wren
 using Wren.Dists
 
-@wren function eyam_discrete_pomp(obs_mat, dt, S0, I0, R0, N)
+@wren function eyam_discrete_pomp(dt, S0, I0, R0, N)
     beta ~ LogNormal(1.2, 0.7)
     gamma ~ LogNormal(0.8, 0.7)
     eps ~ Beta(1.0, 25.0)
@@ -21,6 +21,7 @@ using Wren.Dists
     S_traj = Vector{Int}(undef, T)
     I_traj = Vector{Int}(undef, T)
     R_traj = Vector{Int}(undef, T)
+    obs_mat = Matrix{Float64}(undef, 3, T)
 
     S = S0
     I_cur = I0
@@ -52,21 +53,22 @@ using Wren.Dists
             (1.0 - eps) * (i_pos / tot) + eps / 3.0,
             (1.0 - eps) * (r_pos / tot) + eps / 3.0,
         ]
-        @observe obs_mat[:, k] ~ Multinomial(N, probs)
+        obs_mat[:, k] ~ Multinomial(N, probs)
     end
 
     return (S=S_traj, I=I_traj, R=R_traj)
 end
 
 function _eyam_obs_matrix(data::AbstractDict)
-    S_o = Int.(data["S_obs"])
-    I_o = Int.(data["I_obs"])
-    R_o = Int.(data["R_obs"])
-    return Matrix{Int}(vcat(S_o', I_o', R_o'))
+    S_o = Float64.(data["S_obs"])
+    I_o = Float64.(data["I_obs"])
+    R_o = Float64.(data["R_obs"])
+    return Matrix{Float64}(vcat(S_o', I_o', R_o'))
 end
 
 function build_model(data::AbstractDict, _cfg::AbstractDict=Dict())
     obs_mat = _eyam_obs_matrix(data)
     dt = Float64.(data["dt"])
-    return eyam_discrete_pomp(obs_mat, dt, Int(data["S0"]), Int(data["I0"]), Int(data["R0"]), Int(data["N"]))
+    return eyam_discrete_pomp(dt, Int(data["S0"]), Int(data["I0"]), Int(data["R0"]), Int(data["N"])) |
+           (obs_mat=obs_mat,)
 end

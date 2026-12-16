@@ -32,7 +32,7 @@ function _kepler_rv(t, gamma, K, P, e, omega, M0)
     return gamma + K * (cos_w * cos_nu - sin_w * sin_nu + e * cos_w)
 end
 
-@wren function astro_radial_velocity(t, rv, rv_err)
+@wren function astro_radial_velocity(t, rv_err)
     gamma ~ Normal(0.0, 20.0)
     K ~ HalfNormal(0.0, 50.0)
     log_P ~ Normal(log(10.0), 1.0)
@@ -46,8 +46,9 @@ end
     v_pred = _kepler_rv.(t, gamma, K, P, e, omega, M0)
     total_sd = sqrt.(rv_err .^ 2 .+ sigma_jit^2)
 
+    rv = Vector{Float64}(undef, N)
     @batch for i in 1:N
-        @observe rv[i] ~ Normal(v_pred[i], total_sd[i])
+        rv[i] ~ Normal(v_pred[i], total_sd[i])
     end
 
     return (P=P, K=K, e=e)
@@ -57,5 +58,5 @@ function build_model(data::AbstractDict)
     t = Float64.(data["t"])
     rv = Float64.(data["rv"])
     rv_err = Float64.(data["rv_err"])
-    return astro_radial_velocity(t, rv, rv_err)
+    return astro_radial_velocity(t, rv_err) | (rv=rv,)
 end

@@ -25,7 +25,7 @@ flowchart TD
         z(("z: Normal(0.0, 1.0)"))
     end
     subgraph plate_2["@batch i in 1:n_obs"]
-        obs_y_obs(["obs_y_obs: Normal(f[i], sigma)"])
+        y_obs(["y_obs: Normal(f[i], sigma)"])
     end
 
     V_rot --> Phi
@@ -42,10 +42,10 @@ flowchart TD
     Phi --> f
     intercept --> f
     z --> f
-    f --> obs_y_obs
-    sigma --> obs_y_obs
+    f --> y_obs
+    sigma --> y_obs
 
     class intercept,alpha_trend,ell_trend,alpha_qp,ell_per,ell_decay,sigma,z latent
-    class obs_y_obs observed
+    class y_obs observed
     class Phi,f deterministic
     class t_all,n_obs,period,decomp,V_rot,u_inducing data

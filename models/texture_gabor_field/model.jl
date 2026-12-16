@@ -45,7 +45,7 @@ function _render_gabor_patch(gx, gy, mu0, amp, freq, theta, phase, cx, cy, scale
     return img
 end
 
-@wren function texture_gabor_field(gx, gy, pixels, K)
+@wren function texture_gabor_field(gx, gy, K)
     mu0 ~ Normal(0.0, 1.0)
     sigma ~ HalfNormal(0.0, 0.5)
 
@@ -59,8 +59,10 @@ end
 
     img_pred = _render_gabor_patch(gx, gy, mu0, amp, freq, theta, phase, cx, cy, scale)
 
-    @batch for i in eachindex(pixels)
-        @observe pixels[i] ~ Normal(img_pred[i], sigma)
+    n_pix = length(gx)
+    pixels = Vector{Float64}(undef, n_pix)
+    @batch for i in 1:n_pix
+        pixels[i] ~ Normal(img_pred[i], sigma)
     end
 
     return img_pred
@@ -71,5 +73,5 @@ function build_model(data::AbstractDict)
     gy = Float64.(data["gy"])
     pixels = Float64.(data["pixels"])
     K = Int(data["K"])
-    return texture_gabor_field(gx, gy, pixels, K)
+    return texture_gabor_field(gx, gy, K) | (pixels=pixels,)
 end

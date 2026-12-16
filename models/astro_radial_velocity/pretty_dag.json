@@ -37,15 +37,15 @@
     },
     {
       "from": "v_pred",
-      "to": "obs_rv"
+      "to": "rv"
     },
     {
       "from": "rv_err",
-      "to": "obs_rv"
+      "to": "rv"
     },
     {
       "from": "sigma_jit",
-      "to": "obs_rv"
+      "to": "rv"
     }
   ],
   "height": 315,
@@ -131,8 +131,8 @@
       "y": 152
     },
     {
-      "id": "obs_rv",
-      "ir_id": "obs_rv",
+      "id": "rv",
+      "ir_id": "rv",
       "kind": "observed",
       "label": "v",
       "plate": "plate_obs",

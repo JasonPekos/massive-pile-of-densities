@@ -23,8 +23,8 @@ flowchart TD
     y1(("y1: Normal(y_start + dt * by0, step_sd)"))
     bxM["bxM: _obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp,..."]
     byM["byM: _obstacle_drift(x[M], y[M], lambda_x, lambda_y, obs_amp,..."]
-    obs_x_end(["obs_x_end: Normal(x[M] + dt * bxM, step_sd)"])
-    obs_y_end(["obs_y_end: Normal(y[M] + dt * byM, step_sd)"])
+    x_end(["x_end: Normal(x[M] + dt * bxM, step_sd)"])
+    y_end(["y_end: Normal(y[M] + dt * byM, step_sd)"])
     subgraph plate_1["for k in 2:M"]
         x(("x: Normal(x[k - 1] + dt * bx, step_sd)"))
         y(("y: Normal(y[k - 1] + dt * by, step_sd)"))
@@ -92,18 +92,18 @@ flowchart TD
     obs_width --> byM
     x --> byM
     y --> byM
-    M --> obs_x_end
-    bxM --> obs_x_end
-    dt --> obs_x_end
-    step_sd --> obs_x_end
-    x --> obs_x_end
-    M --> obs_y_end
-    byM --> obs_y_end
-    dt --> obs_y_end
-    step_sd --> obs_y_end
-    y --> obs_y_end
+    M --> x_end
+    bxM --> x_end
+    dt --> x_end
+    step_sd --> x_end
+    x --> x_end
+    M --> y_end
+    byM --> y_end
+    dt --> y_end
+    step_sd --> y_end
+    y --> y_end
 
     class x1,y1,x,y latent
-    class obs_x_end,obs_y_end observed
+    class x_end,y_end observed
     class dt,step_sd,bx0,by0,bx,by,bxM,byM deterministic
     class x_start,y_start,T,M,sigma,lambda_x,lambda_y,obs_amp,obs_width data

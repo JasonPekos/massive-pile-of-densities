@@ -23,7 +23,7 @@ function _sir_step_interval(S, I_cur, R, beta, gamma, dt, N; substeps::Int=8)
     return s_c, i_c, r_c
 end
 
-@wren function eyam_stochastic_forcing(obs_mat, dt, S0, I0, R0, N)
+@wren function eyam_stochastic_forcing(dt, S0, I0, R0, N)
     gamma ~ LogNormal(0.8, 0.7)
     sigma_beta ~ HalfNormal(0.0, 0.6)
     eps ~ Beta(1.0, 25.0)
@@ -43,6 +43,7 @@ end
     S_traj = Vector{T_el}(undef, T)
     I_traj = Vector{T_el}(undef, T)
     R_traj = Vector{T_el}(undef, T)
+    obs_mat = Matrix{Float64}(undef, 3, T)
 
     for k in 1:T
         S, I_cur, R = _sir_step_interval(S, I_cur, R, exp(log_beta[k]), gamma, dt[k], N)
@@ -54,21 +55,22 @@ end
             (1.0 - eps) * (I_cur / N) + eps / 3.0,
             (1.0 - eps) * (R / N) + eps / 3.0,
         ]
-        @observe obs_mat[:, k] ~ Multinomial(N, probs)
+        obs_mat[:, k] ~ Multinomial(N, probs)
     end
 
     return (S=S_traj, I=I_traj, R=R_traj)
 end
 
 function _eyam_obs_matrix(data::AbstractDict)
-    S_o = Int.(data["S_obs"])
-    I_o = Int.(data["I_obs"])
-    R_o = Int.(data["R_obs"])
-    return Matrix{Int}(vcat(S_o', I_o', R_o'))
+    S_o = Float64.(data["S_obs"])
+    I_o = Float64.(data["I_obs"])
+    R_o = Float64.(data["R_obs"])
+    return Matrix{Float64}(vcat(S_o', I_o', R_o'))
 end
 
 function build_model(data::AbstractDict, _cfg::AbstractDict=Dict())
     obs_mat = _eyam_obs_matrix(data)
     dt = Float64.(data["dt"])
-    return eyam_stochastic_forcing(obs_mat, dt, Int(data["S0"]), Int(data["I0"]), Int(data["R0"]), Int(data["N"]))
+    return eyam_stochastic_forcing(dt, Int(data["S0"]), Int(data["I0"]), Int(data["R0"]), Int(data["N"])) |
+           (obs_mat=obs_mat,)
 end

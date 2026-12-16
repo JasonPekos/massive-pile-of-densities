@@ -2,8 +2,6 @@
   "args": [
     "x_start",
     "y_start",
-    "x_end",
-    "y_end",
     "T",
     "M",
     "sigma",
@@ -255,43 +253,43 @@
     },
     {
       "from": "M",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "bxM",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "dt",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "step_sd",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "x",
-      "to": "obs_x_end"
+      "to": "x_end"
     },
     {
       "from": "M",
-      "to": "obs_y_end"
+      "to": "y_end"
     },
     {
       "from": "byM",
-      "to": "obs_y_end"
+      "to": "y_end"
     },
     {
       "from": "dt",
-      "to": "obs_y_end"
+      "to": "y_end"
     },
     {
       "from": "step_sd",
-      "to": "obs_y_end"
+      "to": "y_end"
     },
     {
       "from": "y",
-      "to": "obs_y_end"
+      "to": "y_end"
     }
   ],
   "model": "obstacle_brownian_bridge",
@@ -545,10 +543,10 @@
         "x"
       ],
       "expr": "Normal(x[M] + dt * bxM, step_sd)",
-      "id": "obs_x_end",
+      "id": "x_end",
       "kind": "observed",
       "plate_id": null,
-      "symbol": "obs_x_end"
+      "symbol": "x_end"
     },
     {
       "direct_parents": [
@@ -559,10 +557,10 @@
         "y"
       ],
       "expr": "Normal(y[M] + dt * byM, step_sd)",
-      "id": "obs_y_end",
+      "id": "y_end",
       "kind": "observed",
       "plate_id": null,
-      "symbol": "obs_y_end"
+      "symbol": "y_end"
     }
   ],
   "plates": [
@@ -576,25 +574,25 @@
     }
   ],
   "stochastic_parents": {
-    "obs_x_end": [
-      "x",
-      "y"
-    ],
-    "obs_y_end": [
-      "x",
-      "y"
-    ],
     "x": [
       "x",
       "x1",
       "y"
     ],
     "x1": [],
+    "x_end": [
+      "x",
+      "y"
+    ],
     "y": [
       "x",
       "y",
       "y1"
     ],
-    "y1": []
+    "y1": [],
+    "y_end": [
+      "x",
+      "y"
+    ]
   }
 }

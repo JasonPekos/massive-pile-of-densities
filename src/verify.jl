@@ -14,8 +14,10 @@
 #      - ForwardDiff vs. central finite differences (UnconstrainedSpace & OriginalSpace)
 #      - Mooncake reverse-mode vs. ForwardDiff (`Wren.test_ad`)
 #      - Enzyme LLVM reverse-mode vs. ForwardDiff (`Wren.test_ad`)
-#   5. Parallel-chain zero-burn-in Geweke stationarity test on unconstrained prior
-#      (verifies `FromPrior` + bijectors + `logjac` + `logprior` agree with zero burn-in).
+#   5. Exact 2-point Barker joint-calibration test (`joint_barker_calibration`):
+#      simulates (θ, y) ~ p(θ, y) via `decondition(model)`, applies a symmetric
+#      perturbation θ' ~ q(·|θ), and tests exact Bayes calibration of
+#      r = σ(ℓ(θ', y) - ℓ(θ, y)) via E[r(1 - 2r)] = 0 (zero burn-in, i.i.d. trials).
 #   6. Wren IR companion DAG extraction, drift check (`generated/dags/`), and
 #      `pretty_dag.json` IR equivalence proof.
 
@@ -319,39 +321,61 @@ function _check_meta_schema(entry::ModelEntry, msgs::Vector{String})
     return ok
 end
 
-_logprior_transformed(accs) = WrenCore.logprior(accs) - WrenCore.logjac(accs)
+_unwrap_obs(x) = x isa AbstractArray ? collect(x) : x
+
+_logistic(x::Float64) = x >= 0 ? inv(1.0 + exp(-x)) : (ex = exp(x); ex / (1.0 + ex))
+
+function _extract_cond_nt(p_full, cond_keys::Tuple)
+    vals = Tuple(_unwrap_obs(p_full[VarName{k}()]) for k in cond_keys)
+    return NamedTuple{cond_keys}(vals)
+end
+
+function _barker_z_stats(vs::Vector{Float64}, info_vals::Vector{Float64})
+    M = length(vs)
+    mean_v = sum(vs) / M
+    var_v = sum((v - mean_v)^2 for v in vs) / max(M - 1, 1)
+    se = sqrt(max(var_v, 1e-16) / M)
+    z = mean_v / se
+    mean_info = sum(info_vals) / M  # E[r(1 - r)] ∈ [0, 0.25]; >0 means non-degenerate proposals
+    return z, mean_v, mean_info
+end
 
 """
-    _prior_geweke_stationarity_check(model, sample_vnt, rng; n_chains=160, n_steps=5)
+    _joint_barker_calibration_check(model, sample_vnt, rng; n_trials=400)
 
-Parallel-chain zero-burn-in Geweke stationarity check in unconstrained space.
-Each chain starts at an independent `FromPrior` draw x^(0) and takes `n_steps`
-symmetric RWMH transitions targeting `logprior - logjac`. If `FromPrior`,
-bijectors, `logjac`, and `logprior` are mutually consistent, the paired
-bounded differences `tanh((x_j^(K) - μ_j)/s_j) - tanh((x_j^(0) - μ_j)/s_j)`
-are strictly i.i.d. across chains with exact mean 0 (no burn-in or ESS tuning).
+Exact 2-point Barker calibration test of forward simulation vs. log-joint density:
+  1. Simulate (θ, y) ~ p(θ, y) from `decondition(model)` (falls back to θ ~ p(θ)
+     when the model has no conditioned observations).
+  2. Perturb θ' ~ q(· | θ) with a fixed symmetric kernel q(θ'|θ) = q(θ|θ').
+  3. Evaluate Δ = ℓ(θ', y) - ℓ(θ, y) and r = σ(Δ) = P(swapped | unordered pair, y).
+  4. Under exact consistency ℓ(θ, y) = log p(θ, y) + C, the Rao-Blackwellized
+     conditional calibration residual v = r(1 - 2r) is strictly i.i.d. across
+     trials with exact mean 0 (zero burn-in, zero MCMC, zero posterior sampling).
 """
-function _prior_geweke_stationarity_check(
+function _joint_barker_calibration_check(
     model::Model,
     sample_vnt,
     rng::AbstractRNG;
     n_calib::Int=64,
-    n_chains::Int=160,
-    n_steps::Int=5,
-    z_thresh::Float64=4.5,
+    n_trials::Int=400,
+    z_thresh::Float64=4.0,
 )
+    cond_keys = keys(conditioned(model))
+    has_obs = !isempty(cond_keys)
+    unc_model = has_obs ? decondition(model) : model
+
     vm = VecModel(
         model,
         nothing;
         latent_source=FromValues(sample_vnt),
-        lp_function=_logprior_transformed,
+        lp_function=logjoint_transformed,
         parameter_space=UnconstrainedSpace(),
         reduce_copies=false,
     )
     D = vm.dimension
 
-    # Separate calibration draws so test functions g_j and covariance preconditioner
-    # L_calib are strictly independent of the M test chains (preserving exact symmetry).
+    # Separate prior calibration draws so covariance preconditioner L_cov is strictly
+    # independent of the M test trials (preserving exact symmetry q(x'|x) == q(x|x')).
     n_cal = max(n_calib, 2 * D + 16)
     calib = Matrix{Float64}(undef, D, n_cal)
     for m in 1:n_cal
@@ -361,65 +385,154 @@ function _prior_geweke_stationarity_check(
     Xc = calib .- mu
     sd = [max(sqrt(sum(abs2, @view Xc[j, :]) / max(n_cal - 1, 1)), 1e-3) for j in 1:D]
     cov_emp = (Xc * Xc') ./ max(n_cal - 1, 1)
-    # Regularized empirical covariance Cholesky for stiff/correlated priors (e.g. centered GP)
     for j in 1:D
         cov_emp[j, j] += 1e-4 * sd[j]^2 + 1e-6
     end
     L_cov = cholesky(Symmetric(cov_emp)).L
 
-    # Symmetric 2-scale mixture proposal: 50% small local step, 50% medium global step.
-    # Because the mixture is fixed before the chains start, q(x'|x) == q(x|x') identically.
-    s_small = 0.08 / sqrt(max(D, 1))
-    s_med = 0.65 / sqrt(max(D, 1))
-    diffs = Matrix{Float64}(undef, D, n_chains)
-    n_acc = 0
-    n_prop = n_chains * n_steps
+    # Symmetric 2-scale proposal mixture; fixed before trials begin.
+    s_small = 0.05 / sqrt(max(D, 1))
+    s_med = 0.35 / sqrt(max(D, 1))
 
-    x_cur = Vector{Float64}(undef, D)
+    vs = Vector{Float64}(undef, n_trials)
+    infos = Vector{Float64}(undef, n_trials)
+    lls = Float64[]
     x_prop = Vector{Float64}(undef, D)
     z_eps = Vector{Float64}(undef, D)
-    for m in 1:n_chains
-        x0 = Float64.(vector_parameters(vm, rng))
-        copyto!(x_cur, x0)
-        lp_cur = lp(vm, x_cur)
-        for _ in 1:n_steps
-            eta = rand(rng) < 0.5 ? s_small : s_med
-            randn!(rng, z_eps)
-            mul!(x_prop, L_cov, z_eps)
-            @. x_prop = x_cur + eta * x_prop
-            lp_prop = try
-                lp(vm, x_prop)
-            catch
-                -Inf
-            end
-            if isfinite(lp_prop) && log(rand(rng)) < (lp_prop - lp_cur)
-                copyto!(x_cur, x_prop)
-                lp_cur = lp_prop
-                n_acc += 1
-            end
+
+    for m in 1:n_trials
+        res = simulate(unc_model, FromPrior(rng))
+        p_full = parameters(res)
+        y_sim = has_obs ? _extract_cond_nt(p_full, cond_keys) : NamedTuple()
+        x0 = Float64.(vector_parameters(vm, FromValues(p_full)))
+
+        _, accs0 = WrenCore.evaluate(
+            unc_model,
+            WrenCore.FromVector(x0, vm.vecinfo),
+            UnconstrainedSpace(),
+            vm.accs,
+            WrenCore.EvalContext{false}(),
+            y_sim,
+        )
+        lp0 = Float64(logjoint_transformed(accs0))
+        has_obs && push!(lls, Float64(loglikelihood(accs0)))
+
+        eta = rand(rng) < 0.5 ? s_small : s_med
+        randn!(rng, z_eps)
+        mul!(x_prop, L_cov, z_eps)
+        @. x_prop = x0 + eta * x_prop
+
+        lp1 = try
+            _, accs1 = WrenCore.evaluate(
+                unc_model,
+                WrenCore.FromVector(x_prop, vm.vecinfo),
+                UnconstrainedSpace(),
+                vm.accs,
+                WrenCore.EvalContext{false}(),
+                y_sim,
+            )
+            Float64(logjoint_transformed(accs1))
+        catch
+            -Inf
         end
-        for j in 1:D
-            g0 = tanh((x0[j] - mu[j]) / sd[j])
-            gK = tanh((x_cur[j] - mu[j]) / sd[j])
-            diffs[j, m] = gK - g0
-        end
+
+        d = isfinite(lp1) ? (lp1 - lp0) : -Inf
+        r = _logistic(d)
+        vs[m] = r * (1.0 - 2.0 * r)
+        infos[m] = r * (1.0 - r)
     end
 
-    acc_rate = n_acc / max(n_prop, 1)
-    max_z = 0.0
-    worst_j = 1
-    for j in 1:D
-        dbar = sum(diffs[j, m] for m in 1:n_chains) / n_chains
-        dvar = sum((diffs[j, m] - dbar)^2 for m in 1:n_chains) / max(n_chains - 1, 1)
-        se = sqrt(max(dvar, 1e-16) / n_chains)
-        z = abs(dbar) / se
-        if z > max_z
-            max_z = z
-            worst_j = j
+    z, mean_v, mean_info = _barker_z_stats(vs, infos)
+    # Guard against dropped likelihood when model has conditioned observations
+    lik_active = !has_obs || (maximum(lls) - minimum(lls) > 1e-12)
+    ok = lik_active && (mean_info >= 0.005) && (abs(z) < z_thresh)
+    return ok, z, mean_info, has_obs, lik_active
+end
+
+"""
+    _joint_barker_calibration_check_discrete(model, sample_vnt, rng; n_trials=400)
+
+Exact 2-point Barker calibration test in `OriginalSpace()` for mixed/discrete models
+using symmetric Gaussian perturbations on continuous parameters and symmetric ±1
+integer steps on discrete latent variables (out-of-support proposals contribute r=0,
+which preserves exact E[r(1 - 2r)] = 0).
+"""
+function _joint_barker_calibration_check_discrete(
+    model::Model,
+    sample_vnt,
+    rng::AbstractRNG;
+    n_trials::Int=400,
+    z_thresh::Float64=4.0,
+)
+    cond_keys = keys(conditioned(model))
+    has_obs = !isempty(cond_keys)
+    unc_model = has_obs ? decondition(model) : model
+
+    # Identify latent VarNames and calibrate rough scales from independent prior draws
+    latent_vns = collect(keys(sample_vnt))
+    n_cal = 64
+    cal_vals = Dict(vn => Float64[] for vn in latent_vns)
+    is_disc = Dict(vn => true for vn in latent_vns)
+    for _ in 1:n_cal
+        p = parameters(simulate(model, FromPrior(rng)))
+        for vn in latent_vns
+            v = Float64(p[vn])
+            push!(cal_vals[vn], v)
+            is_disc[vn] &= isinteger(v)
         end
     end
-    ok = (acc_rate >= 0.05) && (max_z < z_thresh)
-    return ok, max_z, worst_j, acc_rate
+    scales = Dict{Any,Float64}()
+    for vn in latent_vns
+        xs = cal_vals[vn]
+        m = sum(xs) / length(xs)
+        sd = sqrt(sum((x - m)^2 for x in xs) / max(length(xs) - 1, 1))
+        scales[vn] = max(0.25 * sd, 1e-2)
+    end
+
+    vs = Vector{Float64}(undef, n_trials)
+    infos = Vector{Float64}(undef, n_trials)
+    lls = Float64[]
+    n_vns = length(latent_vns)
+
+    for m in 1:n_trials
+        res = simulate(unc_model, FromPrior(rng))
+        p_full = parameters(res)
+        y_sim = has_obs ? _extract_cond_nt(p_full, cond_keys) : NamedTuple()
+        m_sim = has_obs ? condition(unc_model, y_sim) : unc_model
+
+        # Keep only latent VarNames (or pass p_full, since m_sim conditions cond_keys)
+        p0 = deepcopy(sample_vnt)
+        for vn in latent_vns
+            p0 = VarNames.setindex!!(p0, p_full[vn], vn)
+        end
+        lp0 = Float64(logjoint(m_sim, p0))
+        has_obs && push!(lls, Float64(loglikelihood(m_sim, p0)))
+
+        # Symmetric single-coordinate perturbation (picks vn uniformly at random)
+        vn = latent_vns[rand(rng, 1:n_vns)]
+        cur = Float64(p0[vn])
+        prop = if is_disc[vn]
+            cur + (rand(rng) < 0.5 ? -1.0 : 1.0)
+        else
+            cur + scales[vn] * randn(rng)
+        end
+        p1 = VarNames.setindex!!(deepcopy(p0), prop, vn)
+        lp1 = try
+            Float64(logjoint(m_sim, p1))
+        catch
+            -Inf
+        end
+
+        d = isfinite(lp1) ? (lp1 - lp0) : -Inf
+        r = _logistic(d)
+        vs[m] = r * (1.0 - 2.0 * r)
+        infos[m] = r * (1.0 - r)
+    end
+
+    z, mean_v, mean_info = _barker_z_stats(vs, infos)
+    lik_active = !has_obs || (maximum(lls) - minimum(lls) > 1e-12)
+    ok = lik_active && (mean_info >= 0.005) && (abs(z) < z_thresh)
+    return ok, z, mean_info, has_obs, lik_active
 end
 
 """
@@ -430,7 +543,7 @@ Run all externally verifiable checks on a loaded `ModelEntry`:
 - prior simulation & `OriginalSpace()` round-trip
 - exact pushforward change-of-variables equivalence (`exact_reparameterization` variants)
 - multi-backend AD (`ForwardDiff` vs FD, `Mooncake`, `Enzyme`)
-- parallel-chain Geweke prior stationarity check
+- exact 2-point Barker joint-calibration test (`decondition` forward simulator vs `logjoint`)
 - Wren IR companion DAG drift + `pretty_dag.json` equivalence proof
 """
 function verify_model(
@@ -500,13 +613,28 @@ function verify_model(
         push!(checks, "exact_pushforward_equivalence" => pf_ok)
     end
 
-    # 4. Multi-backend AD correctness + Geweke prior-stationarity check
+    # 4. Multi-backend AD correctness + Exact 2-point Barker joint-calibration test
     dim = 0
     if !Bool(get(entry.meta, "differentiable", false))
         # Count total scalar latent entries for mixed/discrete targets
         for v in values(samples[1])
             dim += v isa AbstractArray ? length(v) : 1
         end
+        barker_ok = true
+        try
+            barker_ok, z_b, info_b, has_obs, lik_active = _joint_barker_calibration_check_discrete(
+                entry.model, samples[1], Xoshiro(seed + 77)
+            )
+            scope = has_obs ? "joint (θ,y)" : "prior (θ)"
+            push!(
+                msgs,
+                "Barker $scope calibration: z=$(round(z_b; digits=2)), E[r(1-r)]=$(round(info_b; digits=3)), lik_active=$lik_active",
+            )
+        catch err
+            push!(msgs, "Barker discrete calibration check threw exception: $(sprint(showerror, err))")
+            barker_ok = false
+        end
+        push!(checks, "joint_barker_calibration" => barker_ok)
     else
         # 4a. ForwardDiff vs central finite differences (UnconstrainedSpace + OriginalSpace)
         ad_fd_ok = true
@@ -572,21 +700,22 @@ function verify_model(
             end
         end
 
-        # 4c. Parallel-chain zero-burn-in Geweke stationarity check on unconstrained prior
-        geweke_ok = true
+        # 4c. Exact 2-point Barker calibration test (forward (θ,y) simulation vs logjoint)
+        barker_ok = true
         try
-            geweke_ok, max_z, worst_j, acc_rate = _prior_geweke_stationarity_check(
+            barker_ok, z_b, info_b, has_obs, lik_active = _joint_barker_calibration_check(
                 entry.model, samples[1], Xoshiro(seed + 77)
             )
+            scope = has_obs ? "joint (θ,y)" : "prior (θ)"
             push!(
                 msgs,
-                "prior Geweke stationarity: max|z|=$(round(max_z; digits=2)) (coord $worst_j), acc=$(round(acc_rate; digits=2))",
+                "Barker $scope calibration: z=$(round(z_b; digits=2)), E[r(1-r)]=$(round(info_b; digits=3)), lik_active=$lik_active",
             )
         catch err
-            push!(msgs, "prior Geweke check threw exception: $(sprint(showerror, err))")
-            geweke_ok = false
+            push!(msgs, "Barker joint calibration check threw exception: $(sprint(showerror, err))")
+            barker_ok = false
         end
-        push!(checks, "prior_geweke_stationarity" => geweke_ok)
+        push!(checks, "joint_barker_calibration" => barker_ok)
     end
 
     # 5. Companion DAG extraction, drift check, and Bishop layout IR equivalence proof

@@ -1,7 +1,6 @@
 {
   "args": [
     "t_all",
-    "y_obs",
     "n_obs",
     "period",
     "decomp",
@@ -68,11 +67,11 @@
     },
     {
       "from": "f",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     },
     {
       "from": "sigma",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     }
   ],
   "model": "birthday_gp_weight_space",
@@ -227,10 +226,10 @@
         "sigma"
       ],
       "expr": "Normal(f[i], sigma)",
-      "id": "obs_y_obs",
+      "id": "y_obs",
       "kind": "observed",
       "plate_id": "plate_2",
-      "symbol": "obs_y_obs"
+      "symbol": "y_obs"
     }
   ],
   "plates": [
@@ -258,7 +257,8 @@
     "ell_per": [],
     "ell_trend": [],
     "intercept": [],
-    "obs_y_obs": [
+    "sigma": [],
+    "y_obs": [
       "alpha_qp",
       "alpha_trend",
       "ell_decay",
@@ -268,7 +268,6 @@
       "sigma",
       "z"
     ],
-    "sigma": [],
     "z": []
   }
 }

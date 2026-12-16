@@ -1,6 +1,5 @@
 {
   "args": [
-    "obs_mat",
     "dt",
     "S0",
     "I0",
@@ -146,11 +145,11 @@
     },
     {
       "from": "N",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "probs",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     }
   ],
   "model": "eyam_discrete_pomp",
@@ -448,10 +447,10 @@
         "probs"
       ],
       "expr": "Multinomial(N, probs)",
-      "id": "obs_obs_mat",
+      "id": "obs_mat",
       "kind": "observed",
       "plate_id": "plate_1",
-      "symbol": "obs_obs_mat"
+      "symbol": "obs_mat"
     }
   ],
   "plates": [
@@ -474,7 +473,7 @@
     ],
     "eps": [],
     "gamma": [],
-    "obs_obs_mat": [
+    "obs_mat": [
       "dIR",
       "dSI",
       "eps"

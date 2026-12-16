@@ -1,7 +1,6 @@
 {
   "args": [
     "t_all",
-    "y_obs",
     "n_obs",
     "period"
   ],
@@ -56,11 +55,11 @@
     },
     {
       "from": "f",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     },
     {
       "from": "sigma",
-      "to": "obs_y_obs"
+      "to": "y_obs"
     }
   ],
   "model": "birthday_gp_function_space",
@@ -191,10 +190,10 @@
         "sigma"
       ],
       "expr": "Normal(f[i], sigma)",
-      "id": "obs_y_obs",
+      "id": "y_obs",
       "kind": "observed",
       "plate_id": "plate_1",
-      "symbol": "obs_y_obs"
+      "symbol": "y_obs"
     }
   ],
   "plates": [
@@ -222,10 +221,10 @@
       "intercept"
     ],
     "intercept": [],
-    "obs_y_obs": [
+    "sigma": [],
+    "y_obs": [
       "f",
       "sigma"
-    ],
-    "sigma": []
+    ]
   }
 }

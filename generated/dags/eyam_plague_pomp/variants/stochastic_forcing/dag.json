@@ -1,6 +1,5 @@
 {
   "args": [
-    "obs_mat",
     "dt",
     "S0",
     "I0",
@@ -174,11 +173,11 @@
     },
     {
       "from": "N",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "probs",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     }
   ],
   "model": "eyam_stochastic_forcing",
@@ -419,10 +418,10 @@
         "probs"
       ],
       "expr": "Multinomial(N, probs)",
-      "id": "obs_obs_mat",
+      "id": "obs_mat",
       "kind": "observed",
       "plate_id": "plate_2",
-      "symbol": "obs_obs_mat"
+      "symbol": "obs_mat"
     }
   ],
   "plates": [
@@ -452,7 +451,7 @@
       "sigma_beta"
     ],
     "log_beta1": [],
-    "obs_obs_mat": [
+    "obs_mat": [
       "eps",
       "gamma",
       "log_beta",

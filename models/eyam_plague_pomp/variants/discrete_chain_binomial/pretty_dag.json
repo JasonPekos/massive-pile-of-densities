@@ -17,19 +17,19 @@
     },
     {
       "from": "dSI",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "dIR",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "eps",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     },
     {
       "from": "N",
-      "to": "obs_obs_mat"
+      "to": "obs_mat"
     }
   ],
   "height": 325,
@@ -85,8 +85,8 @@
       "y": 160
     },
     {
-      "id": "obs_obs_mat",
-      "ir_id": "obs_obs_mat",
+      "id": "obs_mat",
+      "ir_id": "obs_mat",
       "kind": "observed",
       "label": "y",
       "plate": "plate_t",

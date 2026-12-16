@@ -42,11 +42,11 @@
     },
     {
       "from": "img_pred",
-      "to": "obs_pixels"
+      "to": "pixels"
     },
     {
       "from": "sigma",
-      "to": "obs_pixels"
+      "to": "pixels"
     }
   ],
   "height": 335,
@@ -162,8 +162,8 @@
       "y": 196
     },
     {
-      "id": "obs_pixels",
-      "ir_id": "obs_pixels",
+      "id": "pixels",
+      "ir_id": "pixels",
       "kind": "observed",
       "label": "I",
       "plate": "plate_pix",

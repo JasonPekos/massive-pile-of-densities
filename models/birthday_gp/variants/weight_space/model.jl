@@ -12,7 +12,7 @@ using Wren.Dists
 include(joinpath(@__DIR__, "..", "..", "kernels.jl"))
 
 @wren function birthday_gp_weight_space(
-    t_all, y_obs, n_obs, period, decomp, V_rot, u_inducing, r_dim
+    t_all, n_obs, period, decomp, V_rot, u_inducing, r_dim
 )
     intercept ~ Normal(0.0, 1.0)
     alpha_trend ~ HalfNormal(0.0, 1.0)
@@ -29,8 +29,9 @@ include(joinpath(@__DIR__, "..", "..", "kernels.jl"))
     )
     f = intercept .+ Phi * z
 
+    y_obs = Vector{Float64}(undef, n_obs)
     @batch for i in 1:n_obs
-        @observe y_obs[i] ~ Normal(f[i], sigma)
+        y_obs[i] ~ Normal(f[i], sigma)
     end
 
     return (f=f, sigma=sigma)
@@ -52,8 +53,8 @@ function _parse_ws_config(data::AbstractDict, cfg::AbstractDict)
 end
 
 function build_model(data::AbstractDict, cfg::AbstractDict=Dict())
-    args = _parse_ws_config(data, cfg)
-    return birthday_gp_weight_space(args...)
+    t_all, y_obs, n_obs, period, decomp, V_rot, u_inducing, r_dim = _parse_ws_config(data, cfg)
+    return birthday_gp_weight_space(t_all, n_obs, period, decomp, V_rot, u_inducing, r_dim) | (y_obs=y_obs,)
 end
 
 # Exact pushforward map T(θ, z) = (θ, μ₀ + Φ(θ) z) to `function_space` for full-rank presets!

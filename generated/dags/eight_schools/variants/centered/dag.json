@@ -1,6 +1,5 @@
 {
   "args": [
-    "y",
     "sigma",
     "J"
   ],
@@ -15,11 +14,11 @@
     },
     {
       "from": "sigma",
-      "to": "obs_y"
+      "to": "y"
     },
     {
       "from": "theta",
-      "to": "obs_y"
+      "to": "y"
     }
   ],
   "model": "eight_schools_centered",
@@ -65,10 +64,10 @@
         "theta"
       ],
       "expr": "Normal(theta[j], sigma[j])",
-      "id": "obs_y",
+      "id": "y",
       "kind": "observed",
       "plate_id": "plate_2",
-      "symbol": "obs_y"
+      "symbol": "y"
     }
   ],
   "plates": [
@@ -91,13 +90,13 @@
   ],
   "stochastic_parents": {
     "mu": [],
-    "obs_y": [
-      "theta"
-    ],
     "tau": [],
     "theta": [
       "mu",
       "tau"
+    ],
+    "y": [
+      "theta"
     ]
   }
 }
