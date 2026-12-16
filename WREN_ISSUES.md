@@ -55,7 +55,7 @@ Concrete issues, edge cases, and UX paper cuts encountered while building `massi
 * **Upstream pointer:** `WrenCore/src/model/expr.jl:5-14`
 * **Observed:** `WrenCore.Expressions.get_top_level_symbol` only dispatches on `Symbol` and `Expr`, not `WrenCore.Expressions.WrenExpr`. Any external IR analysis pass (like our DAG extractor or future graph rewriters) walking `model.stmts` hits a `MethodError` on `WrenExpr` LHS expressions (e.g. `x[k] = ...`).
 * **Fix:** Widen signature from `expr::Expr` to `expr::Union{Expr,WrenExpr}` in `WrenCore/src/model/expr.jl`.
-* **Our workaround:** Local `_top_level_symbol` helper in `src/dag.jl`.
+* **Our workaround:** Use `Sample.lhs_top_level_symbol` and convert deterministic assignments’ left-hand sides to `Expr` in `src/dag.jl`.
 
 ---
 

@@ -33,32 +33,11 @@ _clean_expr(x) = x
 _clean_expr(x::ExprLike) = Expr(x.head, (_clean_expr(a) for a in x.args if !(a isa LineNumberNode))...)
 _expr_str(x) = replace(strip(string(_clean_expr(x))), r"\s+" => " ")
 
-# Ignore function names, keyword names and fields, but follow broadcast arguments.
-_collect_symbols!(out, x) = out
-_collect_symbols!(out, x::Symbol) = push!(out, x)
-_collect_symbols!(out, x::WX.OtherStatement) = _collect_symbols!(out, x.expr)
-function _collect_symbols!(out, x::ExprLike)
-    args = x.args
-    if x.head in (:call, :kw, :macrocall)
-        args = args[2:end]
-    elseif x.head == :.
-        broadcast = length(args) > 1 && args[2] isa ExprLike && args[2].head == :tuple
-        return _collect_symbols!(out, broadcast ? args[2] : args[1])
-    end
-    for arg in args
-        _collect_symbols!(out, arg)
-    end
-    return out
-end
-
-_top_level_symbol(x::Symbol) = x
-_top_level_symbol(x::ExprLike) = x.head in (:ref, :.) ? _top_level_symbol(x.args[1]) : Symbol(x)
-
 function _assigned_symbols(lhs)
     lhs isa Symbol && return (lhs,)
     lhs isa ExprLike || return ()
     lhs.head == :tuple && return filter(x -> x isa Symbol, lhs.args)
-    lhs.head in (:ref, :.) && return (_top_level_symbol(lhs),)
+    lhs.head in (:ref, :.) && return (WX.get_top_level_symbol(_clean_expr(lhs)),)
     return ()
 end
 
@@ -119,9 +98,9 @@ end
 function _walk!(b, stmt, plate)
     if stmt isa WX.Sample || stmt isa WX.Observe
         lhs = stmt.lhs
-        sym = _top_level_symbol(lhs)
+        sym = stmt isa WX.Sample ? stmt.lhs_top_level_symbol : WX.get_top_level_symbol(lhs)
         indexed = !(lhs isa Symbol)
-        used = _collect_symbols!(Set{Symbol}(), stmt.rhs)
+        used = WrenCore.get_used_symbols(stmt.rhs)
         if stmt isa WX.Observe
             delete!(used, sym)
             if haskey(b.latest, sym) && b.nodes[b.latest[sym]].kind == "data"
@@ -130,11 +109,7 @@ function _walk!(b, stmt, plate)
             kind = "observed"
         else
             kind = sym in b.conditioned ? "observed" : "latent"
-            if indexed
-                for index in lhs.args[2:end]
-                    _collect_symbols!(used, index)
-                end
-            end
+            union!(used, WrenCore.get_lhs_index_symbols(lhs))
         end
         _record!(b, sym, kind, _expr_str(stmt.rhs), plate, used; indexed)
     elseif stmt isa WX.IID
@@ -146,7 +121,7 @@ function _walk!(b, stmt, plate)
         factor = stmt isa WX.AddLogLikelihood
         sym = factor ? Symbol("factor_", 1 + count(n -> n.kind == "factor", b.nodes)) : stmt.name
         kind = factor ? "factor" : "deterministic"
-        _record!(b, sym, kind, _expr_str(stmt.expr), plate, _collect_symbols!(Set{Symbol}(), stmt.expr))
+        _record!(b, sym, kind, _expr_str(stmt.expr), plate, WrenCore.get_used_symbols(stmt.expr))
     elseif stmt isa WX.OtherStatement
         _walk!(b, stmt.expr, plate)
     elseif stmt isa ExprLike
@@ -158,7 +133,7 @@ function _walk_expr!(b, ex, plate)
     if ex.head in (:(=), :(+=), :(-=), :(*=), :(/=))
         lhs, rhs = ex.args
         indexed = lhs isa ExprLike && lhs.head == :ref
-        used = _collect_symbols!(Set{Symbol}(), rhs)
+        used = WrenCore.get_used_symbols(rhs)
         !indexed && :undef in used && return  # Skip array preallocation.
         for sym in _assigned_symbols(lhs)
             _record!(b, sym, "deterministic", _expr_str(rhs), plate, setdiff(used, (sym,)); indexed)
