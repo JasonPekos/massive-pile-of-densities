@@ -5,10 +5,9 @@
 # with double-well + central Gaussian obstacle potential:
 #   V(x, y) = lambda_x * (x^2 - 1)^2 + lambda_y * y^2 + obs_amp * exp(-(x^2 + y^2) / (2 * obs_width^2))
 #
-# Destroys vanilla HMC via two distinct mechanisms:
-#   1. Topological bimodality: two symmetric homotopy classes passing above (y > 0)
-#      vs. below (y < 0) the central repulsive obstacle.
-#   2. Multiscale stiffness: tridiagonal bridge precision scales as O(1/dt) = O(M/T).
+# The bridge precision scales as O(1/dt) = O(M/T), so the posterior gets stiffer as M grows.
+# Paths can pass above or below the obstacle, but the posterior is not bimodal at the default
+# settings: NUTS moves freely between the two sides.
 
 using Wren
 using Wren.Dists

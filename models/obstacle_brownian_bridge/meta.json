@@ -6,16 +6,13 @@
   "support": "continuous",
   "differentiable": true,
   "pathologies": [
-    "multimodal",
-    "topological_barrier",
     "stiff_precision",
-    "high_dimensional_chain",
-    "hmc_killer"
+    "high_dimensional_chain"
   ],
-  "description": "Euler-Maruyama discretized 2D Langevin diffusion bridge between (-1, 0) and (+1, 0) navigating a double-well potential with a central repulsive obstacle. Combines topological bimodality (paths above vs. below the barrier) with O(M/T) precision stiffness.",
+  "description": "Euler-Maruyama discretized 2D Langevin diffusion bridge between (-1, 0) and (+1, 0) navigating a double-well potential with a central repulsive obstacle. The bridge precision stiffens as O(M/T).",
   "scaling_knobs": {
     "M": "Number of interior discretization time slices (default 16 -> dim 32; increase M for continuum-limit stiffness)",
-    "sigma": "Diffusion noise scale (smaller sigma exponentially sharpens the barrier between modes)"
+    "sigma": "Diffusion noise scale"
   },
   "sources": [
     {

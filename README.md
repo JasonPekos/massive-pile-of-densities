@@ -32,8 +32,7 @@ massive-pile-of-densities/
 │   ├── DensityPile.jl             # Core library entrypoint
 │   ├── dag.jl                     # Wren IR (`model.stmts`) -> plated DAG (JSON + Mermaid)
 │   ├── dag_layout.jl              # Mathematical equivalence proof for LLM-authored dag.json
-│   ├── target.jl                  # L0 / L1 (`CountingLogDensity`) / L2 (`WrenTarget`) sampler API
-│   ├── sampler_registry.jl        # Sampler plugin loader & anti-slop correctness suite
+│   ├── samplers.jl                # Sampler API (`DensityTarget`), plugin loader & correctness checks
 │   ├── bench.jl                   # Multi-sampler benchmarking runner
 │   └── verify.jl                  # Anti-slop model verification harness
 ├── scripts/
@@ -55,7 +54,7 @@ massive-pile-of-densities/
 ├── samplers/                      # USER-AUTHORED sampler plugins (L0 / L1 / L2)
 │   └── <sampler_id>/
 │       ├── meta.json              # Level, requirements (gradient/differentiable/discrete), citation
-│       └── sampler.jl             # `run_sampler(target; n_samples, n_warmup, seed, ...)`
+│       └── sampler.jl             # `sample_target(rng, target, config)`
 ├── generated/                     # MACHINE / CI-DERIVED ONLY (do not edit by hand)
 │   ├── ir/                        # Auto-generated ir.json + ir.mmd mirroring models/
 │   └── benchmarks/                # Cached per-variant sampler benchmark summaries
@@ -74,7 +73,7 @@ massive-pile-of-densities/
 | `eight_schools` | Hierarchical Meta-Analysis | 1 | Centered vs. non-centered small-$\tau$ funnel (exact pushforward verified) |
 | `eyam_plague_pomp` | Epidemiology (POMP) | 2 | 1666 Eyam plague $(S, I, R)$ 3-category Multinomial: discrete chain-binomial (mixed/HMC-incompatible) + continuous stochastic-forcing |
 | `neals_funnel` | Synthetic Geometry | 1 | Centered vs. non-centered 10D funnel (exact pushforward verified; no observations) |
-| `obstacle_brownian_bridge` | Stochastic Processes (SDE / $h$-transform) | 2 | Topological bimodality around obstacle, $O(M/T)$ bridge precision stiffness |
+| `obstacle_brownian_bridge` | Stochastic Processes (SDE / $h$-transform) | 2 | $O(M/T)$ bridge precision stiffness |
 | `texture_gabor_field` | Closed-Universe Texture Synthesis | 1 | $K!$ permutation symmetry, spatial-frequency corrugation, non-convex inverse rendering |
 
 ## Quick Start

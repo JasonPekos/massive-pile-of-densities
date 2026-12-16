@@ -61,7 +61,7 @@ function viz_payload(model, data::AbstractDict, nuts_chain)
     end
 
     # Constrained log-joint slice along arch height h (y(t) = h * sin(pi * t / T))
-    # Directly exposes the symmetric bimodal barrier above (h > 0) vs below (h < 0)!
+    # This slice has two peaks (h > 0 and h < 0), but the full posterior is not bimodal.
     h_grid = collect(range(-1.3, 1.3; length=160))
     lp_slice = Float64[]
     ts = [k / (M + 1) for k in 1:M]
@@ -92,7 +92,7 @@ function viz_payload(model, data::AbstractDict, nuts_chain)
             "x" => round.(h_grid; digits=3),
             "logp" => lp_slice,
             "truth_x" => nothing,
-            "caption" => "Constrained log-joint along smooth arches y(t) = h sin(πt/T) — reveals the symmetric double-mode topological barrier around the obstacle.",
+            "caption" => "Constrained log-joint along smooth arches y(t) = h sin(πt/T). The two peaks belong to this slice; the full posterior is not bimodal.",
         ),
     )
 end
