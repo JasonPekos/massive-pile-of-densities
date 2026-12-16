@@ -31,8 +31,9 @@ massive-pile-of-densities/
 ├── src/
 │   ├── DensityPile.jl             # Core library entrypoint
 │   ├── dag.jl                     # Wren IR (`model.stmts`) -> plated DAG (JSON + Mermaid)
-│   ├── dag_layout.jl              # Mathematical equivalence proof for LLM-authored dag.json
-│   ├── samplers.jl                # Sampler API (`DensityTarget`), plugin loader & correctness checks
+│   ├── dag_layout.jl              # Check dag.json against the extracted graph
+│   ├── samplers.jl                # Sampler targets and plugin loading
+│   ├── verify_samplers.jl         # Sampler tests
 │   ├── bench.jl                   # Multi-sampler benchmarking runner
 │   └── verify.jl                  # Anti-slop model verification harness
 ├── scripts/
