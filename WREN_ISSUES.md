@@ -36,7 +36,7 @@ Concrete issues, edge cases, and UX paper cuts encountered while building `massi
   ArgumentError: Cannot extract data from PartialArray because some elements are not set.
   ```
 * **Expected:** Idiomatic sequential array construction (e.g., an AD-element-type helper like `Wren.eltype` / `@chain` / auto-allocated sequential `x[k] ~ ...` buffers) so `for k in 1:M; x[k] ~ ...; end` works out of the box with ForwardDiff/Enzyme and produces a dense `Vector` in `VarNamedTuple`.
-* **Our workaround:** Sample `x1` separately and index elementwise via `params[@vn(x[k])]` in `models/obstacle_brownian_bridge/model.jl` and `models/eyam_plague_pomp/variants/stochastic_forcing/model.jl`.
+* **Our workaround:** Sample `x1` separately and index elementwise via `params[@vn(x[k])]` in `models/eyam_plague_pomp/variants/stochastic_forcing/model.jl`.
 
 ---
 

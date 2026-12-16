@@ -156,61 +156,6 @@ function renderRVPlot(viz, { showPrior = true, compact = false } = {}) {
   return svg;
 }
 
-function renderBridgePlot(viz, { showPrior = true, compact = false } = {}) {
-  const W = compact ? 320 : 620;
-  const H = compact ? 140 : 310;
-  const pad = compact
-    ? { l: 16, r: 16, t: 8, b: 10 }
-    : { l: 46, r: 20, t: 16, b: 34 };
-
-  const xg = viz.x_grid, yg = viz.y_grid, V = viz.V_grid;
-  const xMin = xg[0], xMax = xg[xg.length - 1];
-  const yMin = yg[0], yMax = yg[yg.length - 1];
-  const sx = (x) => pad.l + ((x - xMin) / (xMax - xMin)) * (W - pad.l - pad.r);
-  const sy = (y) => H - pad.b - ((y - yMin) / (yMax - yMin)) * (H - pad.t - pad.b);
-
-  const cw = (W - pad.l - pad.r) / xg.length + 0.6;
-  const ch = (H - pad.t - pad.b) / yg.length + 0.6;
-  let vMin = Infinity, vMax = -Infinity;
-  for (const row of V) for (const v of row) { if (v < vMin) vMin = v; if (v > vMax) vMax = v; }
-
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  // Potential heatmap
-  for (let r = 0; r < yg.length; r++) {
-    const py = sy(yg[r]) - ch / 2;
-    for (let c = 0; c < xg.length; c++) {
-      const px = sx(xg[c]) - cw / 2;
-      const t = (V[r][c] - vMin) / (vMax - vMin || 1);
-      svg += `<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${viridis(t)}" fill-opacity="0.82"/>`;
-    }
-  }
-
-  const pathPts = (p) =>
-    p.x.map((xv, i) => `${sx(xv).toFixed(1)},${sy(p.y[i]).toFixed(1)}`).join(" ");
-
-  if (showPrior && viz.prior_paths) {
-    for (const p of viz.prior_paths) {
-      svg += `<polyline fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="3 2" points="${pathPts(p)}"/>`;
-    }
-  }
-  if (viz.posterior_paths) {
-    for (const p of viz.posterior_paths) {
-      svg += `<polyline fill="none" stroke="#ffdf6b" stroke-opacity="0.88" stroke-width="${compact ? 1.4 : 2.1}" points="${pathPts(p)}"/>`;
-    }
-  }
-
-  // Start & finish pins
-  svg += `<circle cx="${sx(viz.start[0]).toFixed(1)}" cy="${sy(viz.start[1]).toFixed(1)}" r="${compact ? 4 : 5.5}" fill="#22c55e" stroke="#0f172a" stroke-width="1.5"/>`;
-  svg += `<circle cx="${sx(viz.finish[0]).toFixed(1)}" cy="${sy(viz.finish[1]).toFixed(1)}" r="${compact ? 4 : 5.5}" fill="#ef4444" stroke="#0f172a" stroke-width="1.5"/>`;
-
-  if (!compact) {
-    svg += `<text x="${(pad.l + W - pad.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)">x (start green (-1,0) → end red (+1,0); bright center = obstacle V)</text>`;
-    svg += `<text x="14" y="${(pad.t + H - pad.b) / 2}" text-anchor="middle" font-size="11" fill="#475569" font-family="var(--mono)" transform="rotate(-90 14 ${(pad.t + H - pad.b) / 2})">y</text>`;
-  }
-  svg += `</svg>`;
-  return svg;
-}
-
 function renderGaborTileSVG(img, H_grid, W_grid, sizePx = 128) {
   const maxAbs = Math.max(0.5, ...img.map((v) => Math.abs(v)));
   const cell = sizePx / W_grid;
@@ -662,7 +607,6 @@ function renderSamplerDotPlot(benchmarks, logScale) {
 function renderThumb(viz) {
   if (!viz) return "";
   if (viz.kind === "rv_timeseries") return renderRVPlot(viz, { showPrior: false, compact: true });
-  if (viz.kind === "bridge_2d") return renderBridgePlot(viz, { showPrior: false, compact: true });
   if (viz.kind === "gabor_2d") return renderGaborPanel(viz, { showPrior: false, compact: true });
   if (viz.kind === "funnel_2d") return renderFunnelPlot(viz, { showPrior: false, compact: true });
   if (viz.kind === "caterpillar") return renderCaterpillarPlot(viz, { compact: true });
@@ -765,9 +709,6 @@ function renderVizQuadrant(v) {
     if (v.viz?.kind === "rv_timeseries") {
       stage.innerHTML = renderRVPlot(v.viz, { showPrior: state.showPrior });
       cap.textContent = "Observed RV epochs (±σ), true Keplerian orbit, real Wren.nuts posterior draws, and prior predictive draws.";
-    } else if (v.viz?.kind === "bridge_2d") {
-      stage.innerHTML = renderBridgePlot(v.viz, { showPrior: state.showPrior });
-      cap.textContent = "Potential V(x,y) with central repulsive obstacle, NUTS conditioned bridges (gold), and unconditioned Euler-Maruyama prior paths (white dashed).";
     } else if (v.viz?.kind === "gabor_2d") {
       stage.innerHTML = renderGaborPanel(v.viz, { showPrior: state.showPrior });
       cap.textContent = "10×10 observed noisy Gabor texture vs. ground truth, Wren.nuts draws, and a prior predictive draw.";
