@@ -1,7 +1,7 @@
 {
   "annotations": [
     {
-      "text": "Discrete Chain-Binomial SIR POMP: yₖ = (Sₖ, Iₖ, Rₖ) ~ Multinomial(261, pₖ)",
+      "text": "Chain-binomial SIR model with all earlier transitions grouped by type",
       "x": 270,
       "y": 18
     }
@@ -14,6 +14,38 @@
     {
       "from": "gamma",
       "to": "dIR"
+    },
+    {
+      "from": "beta",
+      "to": "dSI_past"
+    },
+    {
+      "from": "gamma",
+      "to": "dIR_past"
+    },
+    {
+      "from": "dSI_past",
+      "to": "dSI"
+    },
+    {
+      "from": "dSI_past",
+      "to": "dIR"
+    },
+    {
+      "from": "dSI_past",
+      "to": "obs_mat"
+    },
+    {
+      "from": "dIR_past",
+      "to": "dSI"
+    },
+    {
+      "from": "dIR_past",
+      "to": "dIR"
+    },
+    {
+      "from": "dIR_past",
+      "to": "obs_mat"
     },
     {
       "from": "dSI",
@@ -32,7 +64,7 @@
       "to": "obs_mat"
     }
   ],
-  "height": 325,
+  "height": 360,
   "nodes": [
     {
       "id": "beta",
@@ -41,8 +73,8 @@
       "label": "β",
       "plate": null,
       "sub": "",
-      "x": 165,
-      "y": 54
+      "x": 50,
+      "y": 140
     },
     {
       "id": "gamma",
@@ -51,8 +83,8 @@
       "label": "γ",
       "plate": null,
       "sub": "",
-      "x": 285,
-      "y": 54
+      "x": 490,
+      "y": 140
     },
     {
       "id": "eps",
@@ -61,8 +93,28 @@
       "label": "ε",
       "plate": null,
       "sub": "",
-      "x": 468,
-      "y": 254
+      "x": 478,
+      "y": 279
+    },
+    {
+      "id": "dSI_past",
+      "ir_id": "dSI",
+      "kind": "latent",
+      "label": "ΔS",
+      "plate": "plate_t",
+      "sub": "<k",
+      "x": 216,
+      "y": 72
+    },
+    {
+      "id": "dIR_past",
+      "ir_id": "dIR",
+      "kind": "latent",
+      "label": "ΔR",
+      "plate": "plate_t",
+      "sub": "<k",
+      "x": 324,
+      "y": 72
     },
     {
       "id": "dSI",
@@ -71,8 +123,8 @@
       "label": "ΔS",
       "plate": "plate_t",
       "sub": "k",
-      "x": 165,
-      "y": 160
+      "x": 157,
+      "y": 188
     },
     {
       "id": "dIR",
@@ -81,8 +133,8 @@
       "label": "ΔR",
       "plate": "plate_t",
       "sub": "k",
-      "x": 285,
-      "y": 160
+      "x": 383,
+      "y": 188
     },
     {
       "id": "obs_mat",
@@ -91,29 +143,29 @@
       "label": "y",
       "plate": "plate_t",
       "sub": "k",
-      "x": 225,
-      "y": 254
+      "x": 270,
+      "y": 279
     },
     {
       "id": "N",
       "ir_id": "N",
       "kind": "constant",
       "label": "N",
-      "plate": "plate_t",
+      "plate": null,
       "sub": "",
-      "x": 135,
-      "y": 254
+      "x": 62,
+      "y": 279
     }
   ],
   "plates": [
     {
-      "h": 182,
+      "h": 289,
       "id": "plate_t",
       "ir_plate_id": "plate_1",
       "label": "k = 1 … T",
-      "w": 350,
-      "x": 95,
-      "y": 118
+      "w": 340,
+      "x": 100,
+      "y": 37
     }
   ],
   "provenance": "llm_ir_verified",

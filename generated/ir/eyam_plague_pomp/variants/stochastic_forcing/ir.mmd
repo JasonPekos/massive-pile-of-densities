@@ -52,21 +52,33 @@ flowchart TD
     I_cur --> S_2
     N --> S_2
     R --> S_2
+    S --> S_2
     dt --> S_2
     gamma --> S_2
     log_beta --> S_2
+    I_cur_2 --> S_2
+    R_2 --> S_2
+    S_2 --> S_2
+    I_cur --> I_cur_2
     N --> I_cur_2
     R --> I_cur_2
-    S_2 --> I_cur_2
+    S --> I_cur_2
     dt --> I_cur_2
     gamma --> I_cur_2
     log_beta --> I_cur_2
-    I_cur_2 --> R_2
+    I_cur_2 --> I_cur_2
+    R_2 --> I_cur_2
+    S_2 --> I_cur_2
+    I_cur --> R_2
     N --> R_2
-    S_2 --> R_2
+    R --> R_2
+    S --> R_2
     dt --> R_2
     gamma --> R_2
     log_beta --> R_2
+    I_cur_2 --> R_2
+    R_2 --> R_2
+    S_2 --> R_2
     S_2 --> S_traj
     I_cur_2 --> I_traj
     R_2 --> R_traj

@@ -33,32 +33,11 @@ _clean_expr(x) = x
 _clean_expr(x::ExprLike) = Expr(x.head, (_clean_expr(a) for a in x.args if !(a isa LineNumberNode))...)
 _expr_str(x) = replace(strip(string(_clean_expr(x))), r"\s+" => " ")
 
-# Ignore function names, keyword names and fields, but follow broadcast arguments.
-_collect_symbols!(out, x) = out
-_collect_symbols!(out, x::Symbol) = push!(out, x)
-_collect_symbols!(out, x::WX.OtherStatement) = _collect_symbols!(out, x.expr)
-function _collect_symbols!(out, x::ExprLike)
-    args = x.args
-    if x.head in (:call, :kw, :macrocall)
-        args = args[2:end]
-    elseif x.head == :.
-        broadcast = length(args) > 1 && args[2] isa ExprLike && args[2].head == :tuple
-        return _collect_symbols!(out, broadcast ? args[2] : args[1])
-    end
-    for arg in args
-        _collect_symbols!(out, arg)
-    end
-    return out
-end
-
-_top_level_symbol(x::Symbol) = x
-_top_level_symbol(x::ExprLike) = x.head in (:ref, :.) ? _top_level_symbol(x.args[1]) : Symbol(x)
-
 function _assigned_symbols(lhs)
     lhs isa Symbol && return (lhs,)
     lhs isa ExprLike || return ()
     lhs.head == :tuple && return filter(x -> x isa Symbol, lhs.args)
-    lhs.head in (:ref, :.) && return (_top_level_symbol(lhs),)
+    lhs.head in (:ref, :.) && return (WX.get_top_level_symbol(_clean_expr(lhs)),)
     return ()
 end
 
@@ -68,16 +47,23 @@ Base.@kwdef struct _DAGBuilder
     plates::Vector{DAGPlate} = DAGPlate[]
     latest::Dict{Symbol,Int} = Dict()
     counts::Dict{Symbol,Int} = Dict()
-    loop_vars::Set{Symbol} = Set()
+    loop_vars::Vector{Symbol} = []
+    reads::Vector{Tuple{Int,Symbol,Int}} = []  # reader, name, binding
 end
 
-function _record!(b, sym, kind, expr, plate, used; indexed=false)
-    parents = [b.nodes[b.latest[s]].id for s in sort!(collect(used))
-               if haskey(b.latest, s) && s ∉ b.loop_vars]
+function _record!(b, sym, kind, expr, plate, used; indexed=false, bindings=b.latest)
+    # Indexed writes share one node.
+    next = length(b.nodes) + 1
+    i = indexed ? get(b.latest, sym, next) : next
+    parents = String[]
+    for name in sort!(collect(used))
+        name in b.loop_vars && continue
+        source = get(bindings, name, 0)
+        source != 0 && push!(parents, b.nodes[source].id)
+        isempty(b.loop_vars) || push!(b.reads, (i, name, source))
+    end
 
-    # Indexed writes share one node, including a chain's dependence on its previous state.
-    if indexed && haskey(b.latest, sym)
-        i = b.latest[sym]
+    if i != next
         old = b.nodes[i]
         if old.kind != "deterministic"
             kind = old.kind
@@ -111,30 +97,40 @@ end
 
 function _loop!(b, kind, index, range, body, parent)
     plate = _plate!(b, kind, index, _expr_str(range), parent)
+    first_node = length(b.nodes) + 1
+    first_read = length(b.reads) + 1
     push!(b.loop_vars, index)
     _walk!(b, body, plate)
-    delete!(b.loop_vars, index)
+    pop!(b.loop_vars)
+
+    # A read before the first write sees the initial value on the first
+    # iteration and the loop's final assignment on subsequent iterations.
+    if kind == "for"
+        for (reader, name, source) in @view b.reads[first_read:end]
+            last = get(b.latest, name, 0)
+            source < first_node <= last || continue
+            parents = b.nodes[reader].direct_parents
+            id = b.nodes[last].id
+            id in parents || push!(parents, id)
+        end
+    end
+    isempty(b.loop_vars) && empty!(b.reads)
 end
 
 function _walk!(b, stmt, plate)
     if stmt isa WX.Sample || stmt isa WX.Observe
         lhs = stmt.lhs
-        sym = _top_level_symbol(lhs)
         indexed = !(lhs isa Symbol)
-        used = _collect_symbols!(Set{Symbol}(), stmt.rhs)
-        if stmt isa WX.Observe
-            delete!(used, sym)
-            if haskey(b.latest, sym) && b.nodes[b.latest[sym]].kind == "data"
-                sym = Symbol("obs_", sym)
-            end
-            kind = "observed"
-        else
+        used = WrenCore.get_used_symbols(stmt.rhs)
+        if stmt isa WX.Sample
+            sym = stmt.lhs_top_level_symbol
             kind = sym in b.conditioned ? "observed" : "latent"
-            if indexed
-                for index in lhs.args[2:end]
-                    _collect_symbols!(used, index)
-                end
-            end
+            union!(used, WrenCore.get_lhs_index_symbols(lhs))
+        else
+            # @observe reads both sides and never assigns to the observed value.
+            sym = Symbol("obs_", WX.get_top_level_symbol(lhs))
+            kind = "observed"
+            union!(used, WrenCore.get_used_symbols(lhs))
         end
         _record!(b, sym, kind, _expr_str(stmt.rhs), plate, used; indexed)
     elseif stmt isa WX.IID
@@ -146,7 +142,7 @@ function _walk!(b, stmt, plate)
         factor = stmt isa WX.AddLogLikelihood
         sym = factor ? Symbol("factor_", 1 + count(n -> n.kind == "factor", b.nodes)) : stmt.name
         kind = factor ? "factor" : "deterministic"
-        _record!(b, sym, kind, _expr_str(stmt.expr), plate, _collect_symbols!(Set{Symbol}(), stmt.expr))
+        _record!(b, sym, kind, _expr_str(stmt.expr), plate, WrenCore.get_used_symbols(stmt.expr))
     elseif stmt isa WX.OtherStatement
         _walk!(b, stmt.expr, plate)
     elseif stmt isa ExprLike
@@ -158,10 +154,15 @@ function _walk_expr!(b, ex, plate)
     if ex.head in (:(=), :(+=), :(-=), :(*=), :(/=))
         lhs, rhs = ex.args
         indexed = lhs isa ExprLike && lhs.head == :ref
-        used = _collect_symbols!(Set{Symbol}(), rhs)
+        used = WrenCore.get_used_symbols(rhs)
         !indexed && :undef in used && return  # Skip array preallocation.
-        for sym in _assigned_symbols(lhs)
-            _record!(b, sym, "deterministic", _expr_str(rhs), plate, setdiff(used, (sym,)); indexed)
+        symbols = _assigned_symbols(lhs)
+        indexed && union!(used, WrenCore.get_lhs_index_symbols(_clean_expr(lhs)))
+        ex.head != :(=) && !indexed && union!(used, symbols)
+        # Destructuring reads every input before writing any output.
+        bindings = length(symbols) > 1 ? copy(b.latest) : b.latest
+        for sym in symbols
+            _record!(b, sym, "deterministic", _expr_str(rhs), plate, used; indexed, bindings)
         end
     elseif ex.head == :for
         iter, body = ex.args

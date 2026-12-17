@@ -19,7 +19,7 @@ Every file in the repository falls into one of three clear ownership buckets so 
 | Ownership | Location / Files | Who Edits It | CI Guarantee |
 | :--- | :--- | :--- | :--- |
 | **User-authored** | `models/<id>/{model.jl, data.json, meta.json}` (and `variants/<v>/model.jl`), `samplers/<id>/{sampler.jl, meta.json}` | Model / sampler author | Schema, multi-backend AD (`ForwardDiff`/FD/`Mooncake`/`Enzyme`), pushforward equivalence, Barker joint calibration, sampler correctness |
-| **LLM-authored (CI-verified)** | `models/<id>/[variants/<v>/]dag.json` (`"provenance": "llm_ir_verified"`), optional `viz.jl` | LLM or human (presentation only) | `dag.json` is mathematically proven equivalent to Wren IR ($\text{Pa}_{\text{layout}} = \text{Pa}_{\text{IR}}$, exact node kinds & plates) |
+| **LLM-authored (CI-verified)** | `models/<id>/[variants/<v>/]dag.json` (`"provenance": "llm_ir_verified"`), optional `viz.jl` | LLM or human (presentation only) | CI checks the layout against the extracted stochastic parents, node kinds and required plates. |
 | **Machine / CI-derived** | `generated/ir/**`, `generated/benchmarks/**` (plus gitignored `site/`) | Scripts / GitHub Actions only (never hand-edited; collapsed in GitHub PRs via `.gitattributes`) | Zero-drift check against live Wren IR extraction |
 
 ## Repository Layout
@@ -107,6 +107,8 @@ julia --project=. scripts/build_site.jl --bench # re-runs sampler smoke benchmar
 - For differentiable models, compare ForwardDiff with central differences in both parameter spaces. The full run also checks Mooncake and Enzyme against ForwardDiff.
 - Simulate $(\theta,y)$, condition on the simulated $y$, and check that the log joint is unchanged.
 - Compare the model's metadata and DAG with its declared observations, saved IR and optional layout. Run `scripts/build_ir.jl` to refresh the IR after a model change.
+
+The graph groups loop iterations into one plate. An edge from `x` to itself can mean that an earlier `x` affects a later one, even through a state variable. The extractor follows assignments syntactically and does not resolve aliases or individual array elements.
 
 The Barker check asks whether the simulator and density agree. Perturb one latent coordinate symmetrically, holding $y$ fixed. If $r = \sigma(\ell(\theta',y) - \ell(\theta,y))$, the two possible orderings of the pair have probabilities $1-r$ and $r$. Hence $\mathbb{E}[r(1-2r)] = 0$. We check this within four estimated standard errors over 400 draws and require overlap between draws and proposals.
 
